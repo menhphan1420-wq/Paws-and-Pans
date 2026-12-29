@@ -73,10 +73,12 @@ function evolve(s, id) {
 }
 
 // ---- one fight's worth of class, item and potion state ----
-function makeKit({ cls = '', tier = 1, effects = [], potion = '' }, rng = Math.random) {
-  const c = classOf(cls);
-  return { cls: c ? cls : '', tier, v: c ? c.v[tier - 1] : null, fx: new Set(effects), potion: POTIONS.find(p => p.id === potion) || null, rng,
-    drunk: false, powerUntil: -1e9, endureUntil: -1e9, revived: false, plates: 3, n: 0, stack: 0, ready: false, burn: 0, streak: 0, coins: 0, note: '', noteAt: -1e9 };
+// `custom` = {mech, v, icon, title} is used by the RPG, which has its own classes; `food` its own consumables
+function makeKit({ cls = '', tier = 1, effects = [], potion = '', custom = null, food = null }, rng = Math.random) {
+  const c = custom ? { ...custom } : classOf(cls);
+  if (custom) cls = custom.mech;
+  return { cls: c ? cls : '', tier, v: c ? (custom ? custom.v : c.v[tier - 1]) : null, title: custom ? `${custom.icon} ${custom.title}` : '', reflect: 0, hits: 0, fx: new Set(effects), potion: food || POTIONS.find(p => p.id === potion) || null, rng,
+    drunk: false, powerUntil: -1e9, endureUntil: -1e9, revived: false, plates: 3, n: 0, n2: 0, stack: 0, ready: false, burn: 0, streak: 0, coins: 0, note: '', noteAt: -1e9 };
 }
 const kitSay = (k, text, t) => { k.note = text; k.noteAt = t; };
 // a note was hit. tail = the end of a long note. foe = share of the monster's health left (0..1).
@@ -105,6 +107,14 @@ function kitHit(k, { label, tail = false, combo = 0, foe = 1, t = 0 }) {
       break;
     case 'king': if (k.n % 25 === 0) k.coins += v.coins; break;
     case 'jelly': k.stack = Math.min(v.max, k.stack + v.step); out.add += k.stack / 100; break;
+    case 'venom': if (perfect) k.stack = Math.min(v.max, k.stack + 1); out.bonus += k.stack * v.each; break;
+    case 'leech': if (perfect) out.heal += v.share / 100; break;
+    case 'crit': if (k.rng() < v.chance / 100) { out.bonus += v.hit; kitSay(k, 'Critical!', t); } break;
+    case 'dual': if (k.rng() < v.chance / 100) out.bonus += 1; break;
+    case 'counter': if (k.ready) { k.ready = false; out.bonus += v.hits; kitSay(k, 'Payback!', t); } break;
+    case 'tempo': if (perfect) { if (++k.n2 % v.need === 0) k.stack = Math.min(v.max, k.stack + 1); } else k.n2 = 0; out.add += k.stack * v.step / 100; break;
+    case 'reaper': if (foe <= v.at / 100) out.execute = true; break;
+    case 'legend': out.add += v.add / 100; if (perfect) out.heal += v.heal / 100; break;
     case 'ember':
       if (k.burn) { k.burn--; out.add += v.add / 100; }
       else if (perfect && ++k.stack >= 10) { k.stack = 0; k.burn = 12; kitSay(k, 'Ignited!', t); }
@@ -112,6 +122,10 @@ function kitHit(k, { label, tail = false, combo = 0, foe = 1, t = 0 }) {
   }
   if (k.fx.has('locket') && ++k.streak >= 40) { k.streak = 0; out.bonus += 3; kitSay(k, 'Locket!', t); }
   if (k.fx.has('execute') && foe <= 0.1) out.execute = true;
+  if (k.fx.has('first') && ++k.hits <= 15) out.bonus += 1;
+  if (k.fx.has('sip') && perfect) out.heal += 0.002;
+  if (k.reflect) { out.bonus += k.reflect; k.reflect = 0; }
+  if (k.fx.has('frenzy') && k.low) out.add += 0.25;
   return out;
 }
 // a note was missed. Returns the share of the damage that is blocked.
@@ -119,6 +133,9 @@ function kitMiss(k, t = 0) {
   let through = 1;
   if (k.cls === 'guard') { through *= 1 - k.stack / 100; k.stack = 0; }
   if (k.cls === 'combo') k.stack = 0;
+  if (k.cls === 'counter') k.ready = true;
+  if (k.cls === 'tempo') { k.stack = 0; k.n2 = 0; }
+  if (k.fx.has('thorns')) k.reflect = 2;
   if (k.cls === 'ninja' && k.ready) { k.ready = false; kitSay(k, 'Dodged!', t); return 1; }
   if (k.fx.has('plating') && k.plates > 0) { k.plates--; through *= 0.5; }
   if (k.potion && t < k.endureUntil) through *= 1 - k.potion.endure / 100;
@@ -140,11 +157,12 @@ function kitDrink(k, t) {
 // the little line under the health bar
 function kitStatus(k) {
   const c = classOf(k.cls);
-  if (!c) return '';
+  if (!c && !k.title) return '';
   const s = { combo: '', bow: `${k.stack}/20`, focus: `${k.stack}/${k.v?.need}`, samurai: `${k.stack} charges`, gunner: `${k.stack} peppers`,
     guard: `${Math.round(k.stack)}% guard`, priest: `${k.stack}/${k.v?.need}`, ninja: k.ready ? 'dodge ready' : '', harvest: `${k.stack} souls`,
-    king: `+${k.coins} coins`, jelly: `+${Math.round(k.stack)}%`, ember: k.burn ? `burning ${k.burn}` : `${k.stack}/10` }[k.cls];
-  return `${c.icon} ${c.tiers[k.tier - 1]}${s ? ' · ' + s : ''}`;
+    king: `+${k.coins} coins`, jelly: `+${Math.round(k.stack)}%`,
+    venom: `${k.stack} venom`, counter: k.ready ? 'payback ready' : '', tempo: `+${k.stack * (k.v?.step || 0)}%`, ember: k.burn ? `burning ${k.burn}` : `${k.stack}/10` }[k.cls];
+  return `${k.title || `${c.icon} ${c.tiers[k.tier - 1]}`}${s ? ' · ' + s : ''}`;
 }
 // ---- monsters: there is no limit in a song, only how much damage you can deal ----
 const MOB = { hp: 20, growth: 0.1, bounty: 3, step: 2 };

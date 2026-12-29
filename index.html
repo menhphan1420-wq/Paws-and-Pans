@@ -139,6 +139,18 @@ button:hover:not(:disabled){filter:brightness(1.06)}h1{animation:sway 4s ease-in
 #pause.corner.rot{top:auto;bottom:calc(9px + env(safe-area-inset-bottom));right:calc(7px + env(safe-area-inset-right));transform:rotate(90deg)}
 #drink.corner{left:auto;right:calc(58px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;height:38px;padding:0;font-size:18px}
 #drink.corner.rot{top:auto;right:calc(7px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));transform:rotate(90deg)}
+/* RPG mode */
+#rpg{position:fixed;inset:0;z-index:3;background:#1d1438}#rmap{display:block;width:100%;height:100%;touch-action:none}
+#rpg>button{position:absolute;margin:0}#rmenu{top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));font-size:20px;width:46px;height:42px;padding:0}
+#rdash{right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));min-width:84px;min-height:58px;background:var(--mint);touch-action:none}
+#ract{left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--honey);white-space:nowrap}
+#rbox{position:absolute;inset:0;display:flex;padding:10px;background:#1d1438a8;touch-action:pan-y}
+.rcard{margin:auto;width:min(560px,100%);max-height:100%;min-height:0;display:flex;flex-direction:column;text-align:center;background:var(--cream);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);padding:10px 12px}
+.rcard>*{flex:none}.rcard>.scroll{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 3px}.rcard h2{margin:2px 0 6px}.rcard h3{margin:10px 0 6px;font-size:15px;text-align:left}
+.rrow{display:flex;gap:8px;align-items:center;text-align:left;background:#fff;border:3px solid var(--ink);border-left:9px solid var(--c,var(--ink));border-radius:12px;padding:5px 8px;margin-bottom:6px}.rrow>span{font-size:24px}.rrow>span:empty{display:none}.rrow>div{flex:1;min-width:0}.rrow small{display:block;font-size:12px}.rrow button{margin:0;flex:none;padding:5px 9px}
+.rtabs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.rtabs button{margin:0;padding:4px 10px}#rmini{width:100%;height:auto;border-radius:10px}
+button.huge.rpgbtn{background:var(--sky)}.mains{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}button.huge{padding-left:4px;padding-right:4px}
+@media (max-height:500px){.rcard h2{display:none}.rcard>p{margin:3px 0}.rcard button{padding-top:3px;padding-bottom:3px}}
 /* main menu: one column on tall screens, two side by side on wide ones */
 #menu .wrap>#home{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px}
 #home .stage,#home .side{display:flex;flex-direction:column;min-width:0;flex:none}#home .stage>*,#home .side>*{flex:none}
@@ -187,7 +199,7 @@ button.huge span{font-size:24px}button.huge small{font-size:12px;font-weight:600
 <div class="now"><div class="disc" id="nowdisc"></div><div class="txt"><b id="nowtitle">Loading song…</b><small id="info"></small></div><div class="rank" id="nowrank" title="Best grade on this difficulty">–</div><button class="alt" id="opensongs">♫ Songs</button></div>
 <div class="levels"><button data-l="easy">Easy</button><button data-l="normal" class="on">Normal</button><button data-l="hard">Hard</button><button data-l="extreme">Extreme</button><button data-l="hell">Hell 🔥</button><button data-l="xtra">Xtra ⚡</button></div>
 <p class="reward"><small id="reward"></small></p>
-<div class="mains"><button class="huge" id="fight" disabled><span>▶</span>Start<small>Play this song</small></button><button class="huge story" id="openstory"><span>📖</span>Story<small>10 chapters</small></button></div>
+<div class="mains"><button class="huge" id="fight" disabled><span>▶</span>Start<small>Play this song</small></button><button class="huge story" id="openstory"><span>📖</span>Story<small>10 chapters</small></button><button class="huge rpgbtn" id="openrpg"><span>🗺️</span>RPG<small>Explore the world</small></button></div>
 <nav class="tiles"><button id="kitchen"><span>🍳</span>Kitchen<i class="badge" id="hbadge" hidden></i></button><button id="opengames"><span>🎮</span>Games</button><button class="openshop"><span>🛍</span>Shop</button><button id="openarts"><span>🏺</span>Artifacts</button><button id="openinv"><span>🎒</span>Inventory</button><button id="opensettings"><span>⚙</span>Settings</button></nav>
 </div>
 <div class="side">
@@ -283,6 +295,7 @@ button.huge span{font-size:24px}button.huge small{font-size:12px;font-weight:600
 
 <div id="arts" hidden><h2>Artifacts</h2><p><small id="artsum"></small></p><div class="scroll" id="artlist"></div><p><button data-go="home">Back</button></p></div>
 </div></div>
+<div id="rpg" hidden><canvas id="rmap" aria-label="The world"></canvas><button id="rmenu" aria-label="Menu">☰</button><button id="rdash">💨 Dash</button><button id="ract" hidden></button><div id="rbox" hidden></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="analyze.js"></script>
 <script src="chart.js"></script>
@@ -300,6 +313,8 @@ button.huge span{font-size:24px}button.huge small{font-size:12px;font-weight:600
 <script src="artifacts.js"></script>
 <script src="items.js"></script>
 <script src="classes.js"></script>
+<script src="rpgdata.js"></script>
+<script src="rpgcore.js"></script>
 <script src="effects.js"></script>
 <script src="friends.js"></script>
 <script>
@@ -332,7 +347,7 @@ for(const c of CATS){ // any pass or game from before unlocks that friend's game
 }
 while(save.orders.length<3)save.orders.push(newOrder(CATS,DISHES,save.orders));
 try{const s=JSON.parse(store.get('paws'))||{};save.hints=s.hints||{};save.lastMeal=s.lastMeal||{}}catch(e){save.hints={};save.lastMeal={}}
-try{const s=JSON.parse(store.get('paws'))||{};save.items=s.items;save.loadouts=s.loadouts;save.active=s.active||0;save.extra=s.extra;save.classes=s.classes;save.potions=s.potions;save.lastBoss=s.lastBoss||''}catch(e){save.lastBoss=''}
+try{const s=JSON.parse(store.get('paws'))||{};save.items=s.items;save.loadouts=s.loadouts;save.active=s.active||0;save.extra=s.extra;save.classes=s.classes;save.potions=s.potions;save.lastBoss=s.lastBoss||'';save.rpg=s.rpg}catch(e){save.lastBoss=''}
 readyLoadouts(save);readyHero(save);
 const persist=()=>store.set('paws',JSON.stringify(save));
 persist();
@@ -727,7 +742,7 @@ function heroKit(){
 function drink(){
   const r=run;if(!r||r.paused||r.mode!=='fight')return;
   const heal=kitDrink(r.kit,now());if(heal<0)return;
-  save.potions[r.kit.potion.id]--;persist();r.hp=Math.min(r.max,r.hp+heal*r.max);
+  if(r.rpg)r.rpg.drank();else{save.potions[r.kit.potion.id]--;persist()}r.hp=Math.min(r.max,r.hp+heal*r.max);
 }
 let chapter=0,storyLevel='easy',storySong=0,loadingChapter=false;
 // the last song of every chapter is its final boss
@@ -785,8 +800,11 @@ async function cook(d){
   begin({mode:'cook',lanes:2,keys:[...binds.cook],notes,dish:d,cat:diner,golden:0,buffer:out.buf,bpm:info.bpm,track:fullName(rec)},from,Math.min(out.buf.duration-from,last.t+last.len-from+1)).then(()=>{if(run&&run.mode==='cook')cookSay(run,'start')});
 }
 const bossUp=r=>r.boss&&!r.bossDown;
+// gear and skill numbers: the RPG hero has its own
+const fightStats=r=>r.rpg?r.rpg.stats:passive();
 // the monster in front of you: the boss first on a boss song, then as many as you can manage
 function foeOf(r){
+  if(r.rpg)return r.rpg.foe;
   if(!bossUp(r))return FOES[r.foes[r.foe%r.foes.length]];
   return{...r.king,boss:true};
 }
@@ -794,6 +812,8 @@ const healRate=r=>bossUp(r)&&r.king.heal||1;
 const killsOf=r=>r.foe+(r.bossDown?1:0);
 // beats the monster in front, pays for it and brings the next one. Spare damage carries over.
 function beat(r){
+  // an RPG battle is one monster: it falls, the music fades, and you are back on the road
+  if(r.rpg){r.rpg.won=true;r.left=0;if(r.boss){r.bossDown=true;r.bossAt=performance.now()}kitKill(r.kit);r.drop={got:0,at:performance.now()};setTimeout(()=>{if(run===r)finish()},800);return}
   let got=0,ing;
   if(bossUp(r)){
     got=Math.floor(BOSS.loot*REWARD[r.level]);
@@ -808,20 +828,21 @@ function beat(r){
 function judge(r,label,lane,d,tail){
   r.count[label]++;
   if(label!=='Perfect')r.tier=Math.max(r.tier,label==='Great'?1:2);
-  if(label==='Miss'){r.combo=0;if(r.mode==='fight'){const through=1-kitMiss(r.kit,now());r.hp-=r.hurt*(bossUp(r)?bossHurt(r.king,r.left/r.foeHp):1)*(1-passive().guard)*through;
+  if(label==='Miss'){r.combo=0;if(r.mode==='fight'&&!r.rpg?.won){const through=1-kitMiss(r.kit,now());r.hp-=r.hurt*(bossUp(r)?bossHurt(r.king,r.left/r.foeHp):1)*(1-fightStats(r).guard)*through;
     if(bossUp(r)&&r.king.regen)r.left=Math.min(r.foeHp,r.left+r.king.regen*r.foeHp);if(through>0)r.hurtAt=performance.now()}}
   else{
     if(label!=='Perfect'&&d!==undefined)d<0?r.early++:r.late++;
     r.combo++;r.best=Math.max(r.best,r.combo);r.score+=Math.round(({Perfect:300,Great:200,Good:100,Bad:50,Ehh:20}[label]+Math.min(r.combo,50)*2)*(r.mode==='fight'?REWARD[r.level]:1));
-    if(r.mode==='fight'&&r.combo%10===0)r.hp=Math.min(r.max,r.hp+2*passive().heal*healRate(r));
-    if(r.mode==='fight'){
+    if(r.mode==='fight'&&r.combo%10===0)r.hp=Math.min(r.max,r.hp+2*fightStats(r).heal*healRate(r));
+    if(r.mode==='fight'&&!r.rpg?.won){
+      r.kit.low=r.hp<r.max/2;
       r.hitAt=performance.now();r.slash={lane,at:r.hitAt};
-      const power=passive().damage,hit=kitHit(r.kit,{label,tail,combo:r.combo,foe:r.left/r.foeHp*(bossUp(r)?2:1),t:now()});
+      const power=fightStats(r).damage,hit=kitHit(r.kit,{label,tail,combo:r.combo,foe:r.left/r.foeHp*(bossUp(r)?2:1),t:now()});
       const soft=bossUp(r)&&label!=='Perfect'&&r.king.soft||1;
       r.left-=(({Good:.6,Bad:.4,Ehh:.3}[label]||1)*(1+power+hit.add)+hit.bonus*(1+power))*soft;
       if(hit.heal)r.hp=Math.min(r.max,r.hp+hit.heal*r.max*healRate(r));
       if(hit.execute)r.left=0;
-      while(r.left<=0)beat(r);
+      while(r.left<=0&&!r.rpg?.won)beat(r);
     }
   }
   if(r.mode==='cook'){if(label==='Miss')cookSay(r,'miss');else if(r.combo%7===0)cookSay(r,'good')}
@@ -861,7 +882,9 @@ function encore(r){
   // whatever was still unplayed counts as it would at the end of a song
   for(const n of r.notes){if(n.state===0)r.count.Miss+=n.len?2:1;else if(n.state===1)r.count.Perfect++}
   r.past+=r.notes.length+r.notes.filter(n=>n.len).length;
-  const part=encorePart(r.chart,(r.buffer||buffer).duration,Math.random,r.partStart);
+  // an RPG battle repeats the same piece of music until the monster falls
+  const part=r.rpg?{...r.rpg.part,notes:r.chart.map(n=>({...n,state:0}))}:encorePart(r.chart,(r.buffer||buffer).duration,Math.random,r.partStart);
+  const t=now(),boost=r.kit.powerUntil-t,shield=r.kit.endureUntil-t;r.kit.powerUntil=part.from+boost;r.kit.endureUntil=part.from+shield;r.kit.noteAt=-1e9;
   stopAudio();held.clear();
   Object.assign(r,{notes:part.notes,from:part.from,dur:part.dur,partStart:part.start,encore:r.encore+1,encoreAt:performance.now(),fx:[]});
   r.src=ac.createBufferSource();r.src.buffer=r.buffer||buffer;r.src.connect(ac.destination);
@@ -870,7 +893,8 @@ function encore(r){
 const GRADES=[['S+',97],['S',93],['A',87],['B',78],['C',68],['D',55],['E',40],['F',0]];
 function finish(lost){
   const r=run;if(!r||r.done||r.paused)return;
-  if(!lost&&r.mode==='fight'&&bossUp(r)&&r.hp>0)return encore(r);
+  if(!lost&&r.mode==='fight'&&(r.rpg?!r.rpg.won:bossUp(r))&&r.hp>0)return encore(r);
+  if(r.rpg){r.done=true;stopAudio();run=null;return rpgBattleEnd(r,r.rpg.won?'won':'lost')}
   r.done=true;
   stopAudio();
   if(!lost)for(const n of r.notes){if(n.state===0){r.count.Miss+=n.len?2:1}else if(n.state===1)r.count.Perfect++}
@@ -953,7 +977,9 @@ function pause(){
 $('resume').onclick=()=>{act('play:resume');run.paused=false;ac.resume();panel(null);document.activeElement.blur()};
 $('quit').onclick=()=>{
   if(run.mode==='cook'){for(const k in run.dish.need)save.inv[k]+=run.dish.need[k];persist()}
-  stopAudio();ac.resume();home();
+  stopAudio();ac.resume();
+  if(run.rpg){const r=run;run=null;return rpgBattleEnd(r,r.rpg.won?'won':'fled')}
+  home();
 };
 $('pause').onclick=pause;
 $('menu').addEventListener('click',e=>{if(e.target.closest('#fight,#chstart,#resume,#again,#repeat,[data-dish],[data-order],[data-feed]'))goFull()},true);
@@ -1197,6 +1223,18 @@ function monster(x,y,f,k,{bob=0,hit=false}={}){
     g.beginPath();g.moveTo(-34,-14);g.bezierCurveTo(-44,-52,-22,-78,0,-72);g.bezierCurveTo(30,-78,44,-44,32,-14);g.bezierCurveTo(22,0,-22,0,-34,-14);paint('#fffaf0');
     circle(0,-34,21,'#ffc93c',3);eyes(0,-38,9,hit);mouth(0,-26);
     poly([[-18,-68],[-10,-86],[-2,-74],[6,-90],[12,-72],[22,-80],[20,-64]],'#e8d9b8');
+  }else if(f.ing==='slime'){
+    g.beginPath();g.moveTo(-36,-6);g.bezierCurveTo(-48,-30,-22,-66,0,-72);g.bezierCurveTo(14,-66,50,-32,36,-6);g.quadraticCurveTo(0,6,-36,-6);paint(f.col);
+    oval(-16,-46,7,11,'#ffffff77',0,.6);eyes(0,-34,11,hit);mouth(0,-20);
+  }else if(f.ing==='beast'){
+    stroke([[24,-18],[46,-26],[44,-52]],INK,15);stroke([[24,-18],[46,-26],[44,-52]],f.col,9);
+    oval(0,-24,26,21,f.col);oval(0,-18,14,12,'#fff4dc',0);
+    for(const d of[-1,1])poly([[d*28,-62],[d*30,-94],[d*8,-76]],f.col);
+    oval(0,-55,31,25,f.col);oval(0,-44,15,11,'#fff4dc',0);eyes(0,-59,11,hit);circle(0,-49,3.5,INK);mouth(0,-42);
+  }else if(f.ing==='bat'){
+    for(const d of[-1,1])poly([[d*20,-50],[d*56,-72],[d*50,-46],[d*58,-32],[d*40,-34],[d*36,-20],[d*20,-32]],f.col);
+    for(const d of[-1,1])poly([[d*22,-58],[d*24,-86],[d*6,-70]],f.col);
+    oval(0,-42,26,30,f.col);oval(0,-30,14,13,'#ffffff55',0);eyes(0,-48,10,hit);mouth(0,-34);
   }else if(f.ing==='mush'){
     for(const d of[-13,13])oval(d,-4,10,6,'#c9a97e');
     box(-20,-44,40,40,16,'#ffe9c9');
@@ -1320,7 +1358,7 @@ function draw(){
   let hud=()=>{};
   const actors=()=>{
   if(fighting){
-    const place=r.story&&SHOP.stage.find(s=>s.id===CHAPTERS[r.story.i].stage);
+    const place=r.rpg?r.rpg.place:r.story&&SHOP.stage.find(s=>s.id===CHAPTERS[r.story.i].stage);
     if(!ph)nightScene(W,top,calm?0:t,beat,place||undefined);
     const hit=ms-r.hitAt<130,hurt=ms-r.hurtAt<250;
     const holding=r.notes.find(n=>n.state===1),lane=holding?holding.lane:r.act?r.act.lane:0;
@@ -1337,10 +1375,11 @@ function draw(){
       g.globalAlpha=1}
     hud=()=>{
     // live grade, floating beside the cat
-    text('👾 '+killsOf(r),ph?home:bx+32,ph?116:floor-104,15,'#ffe9bd');
-    if(bossUp(r)&&!r.encore&&t<2.5){const y=ph?H*.28:top-96;text('👑 '+r.king.name+' 👑',bx+bw/2,y,24,'#ffd24a');text(r.king.trait,bx+bw/2,y+22,14,'#fff')}
-    if(bossUp(r)&&r.encore&&ms-r.encoreAt<2500)text('🔁 ENCORE '+r.encore+' · beat the boss!',bx+bw/2,ph?H*.28:top-84,22,'#ffd24a');
-    if(r.bossDown&&ms-r.bossAt<2500)text('Boss down! Keep going!',bx+bw/2,ph?H*.47:top-84,22,'#9dffc4');
+    if(!r.rpg)text('👾 '+killsOf(r),ph?home:bx+32,ph?116:floor-104,15,'#ffe9bd');
+    if(r.rpg&&!r.boss&&!r.encore&&t<r.from+2.5)text(f.name,bx+bw/2,ph?H*.28:top-96,22,'#ffe9bd');
+    if(bossUp(r)&&!r.encore&&t<r.from+2.5){const y=ph?H*.28:top-96;text('👑 '+r.king.name+' 👑',bx+bw/2,y,24,'#ffd24a');text(r.king.trait,bx+bw/2,y+22,14,'#fff')}
+    if((r.rpg?!r.rpg.won:bossUp(r))&&r.encore&&ms-r.encoreAt<2500)text(r.rpg?'🔁 Still standing! Again!':'🔁 ENCORE '+r.encore+' · beat the boss!',bx+bw/2,ph?H*.28:top-84,22,'#ffd24a');
+    if(r.bossDown&&ms-r.bossAt<2500)text(r.rpg?'Boss down!':'Boss down! Keep going!',bx+bw/2,ph?H*.47:top-84,22,'#9dffc4');
     const gr=gradeOf(r),gy=floor-62+(calm?0:Math.sin(ms/400)*5);
     const gx=ph?home:bx+32,gyy=ph?72:gy;circle(gx,gyy,22,INK);g.beginPath();g.arc(gx,gyy,22,0,7);g.strokeStyle=LINE_COL[r.tier];g.lineWidth=3;g.stroke();
     text(gr,gx,gyy+8,gr.length>1?20:25,GRADE_COL[gr],'center',false);
@@ -1352,7 +1391,7 @@ function draw(){
       if(ph){text(name,sx,barY+46,11,'#ffe9bd');text(rest.join(' · '),sx,barY+62,11,'#ffe9bd')}else text(kitStatus(kit),sx,top-38,12,'#ffe9bd')}
     const at=t-kit.noteAt;if(at>=0&&at<.9)text(kit.note,sx,(ph?floor-108:top-58)-at*14,ph?13:16,'#fff06a');
     if(kit.potion){const left=Math.max(kit.powerUntil,kit.endureUntil)-t;if(left>0)text(kit.potion.icon+' '+Math.ceil(left)+'s',ph?foeX:bx+bw-74,ph?barY+46:top-38,13,'#c9ffd9')}
-    if(r.drop&&ms-r.drop.at<900){const u=(ms-r.drop.at)/900;text('+'+r.drop.got+' '+ING[r.drop.ing][1],ph?foeX:bx+bw/2,(ph?floor-100:top-60)-u*40,ph?22:28)}
+    if(!r.rpg&&r.drop&&ms-r.drop.at<900){const u=(ms-r.drop.at)/900;text('+'+r.drop.got+' '+ING[r.drop.ing][1],ph?foeX:bx+bw/2,(ph?floor-100:top-60)-u*40,ph?22:28)}
     };
   }else{
     if(!ph)kitchenScene(W,top,t);
@@ -1388,7 +1427,7 @@ function draw(){
   }
   if(!ph)hud();
   };
-  if(ph){if(fighting)nightScene(W,H,calm?0:t,beat,(r.story&&SHOP.stage.find(s=>s.id===CHAPTERS[r.story.i].stage))||undefined);else kitchenScene(W,H,t)}
+  if(ph){if(fighting)nightScene(W,H,calm?0:t,beat,(r.rpg?r.rpg.place:r.story&&SHOP.stage.find(s=>s.id===CHAPTERS[r.story.i].stage))||undefined);else kitchenScene(W,H,t)}
   else actors();
   // the whole board shakes a little after a miss
   g.save();if(fxOn()&&ms-r.hurtAt<200)g.translate(Math.sin(ms/14)*6*(1-(ms-r.hurtAt)/200),0);
@@ -1495,4 +1534,5 @@ draw();
 home(); // fill the menu at once, without waiting for the first song to be scanned
 boot();
 </script>
-<script src="play.js"></script><script src="inventory.js"></script></body></html>
+<script src="play.js"></script><script src="inventory.js"></script>
+<script src="rpg.js"></script></body></html>
