@@ -1,6 +1,5 @@
 // Gameplay effects and the tap-to-the-beat calibration. Uses the drawing helpers in index.html.
-const MAX_PARTS = 260;
-const fxOn = () => !calm && save.effects !== false;
+const fxOn = () => !calm && save.effects !== false && modeId !== 'lite';
 
 // ---- hit effects ----
 function spawnHit(r, x, y, color, label) {
@@ -11,7 +10,7 @@ function spawnHit(r, x, y, color, label) {
     r.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at, life: 380 + Math.random() * 420,
       c: i % 3 ? color : '#ffffff', size: 3 + Math.random() * 5, star: i % 4 === 0 });
   }
-  if (r.parts.length > MAX_PARTS) r.parts.splice(0, r.parts.length - MAX_PARTS);
+  if (r.parts.length > MODE.parts) r.parts.splice(0, r.parts.length - MODE.parts);
 }
 function drawParticles(r, ms) {
   r.parts = r.parts.filter(p => ms - p.at < p.life);
@@ -29,20 +28,23 @@ function drawParticles(r, ms) {
 function drawBlast(x, line, lw, top, u, c, perfect) {
   if (!fxOn()) return;
   g.save(); g.globalCompositeOperation = 'lighter';
-  const beam = g.createLinearGradient(0, line, 0, top);
-  beam.addColorStop(0, c + 'cc'); beam.addColorStop(1, c + '00');
-  g.globalAlpha = 1 - u; g.fillStyle = beam;
+  const beam = sprite('beam|' + c, 16, 128, 0, 0, 1, () => {
+    const fade = g.createLinearGradient(0, 128, 0, 0); fade.addColorStop(0, c + 'cc'); fade.addColorStop(1, c + '00'); g.fillStyle = fade; g.fillRect(0, 0, 16, 128);
+  });
+  g.globalAlpha = 1 - u;
   const w = lw * (0.9 - 0.5 * u);
-  g.fillRect(x - w / 2, top, w, line - top);
+  g.drawImage(beam.c, x - w / 2, top, w, line - top);
   for (const k of [1, 0.6]) { g.beginPath(); g.ellipse(x, line, (20 + u * 90) * k, (9 + u * 30) * k, 0, 0, 7); g.strokeStyle = perfect ? '#ffffff' : c; g.lineWidth = 6 * (1 - u) + 1; g.stroke(); }
-  const glow = g.createRadialGradient(x, line, 0, x, line, 70);
-  glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.35, c); glow.addColorStop(1, c + '00');
-  circle(x, line, 70, glow);
+  stamp(sprite('glow|' + c, 140, 140, 70, 70, 1, () => {
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 70);
+    glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.35, c); glow.addColorStop(1, c + '00');
+    circle(0, 0, 70, glow);
+  }), x, line);
   g.restore();
 }
 // speed lines sliding down the lanes; faster and brighter as the combo grows
 function drawStreaks(bx, bw, top, H, t, combo) {
-  if (!fxOn()) return;
+  if (!fxOn() || !MODE.extras) return;
   const heat = Math.min(1, combo / 60);
   g.save(); g.globalAlpha = 0.1 + 0.22 * heat;
   for (let i = 0; i < 26; i++) {
@@ -54,7 +56,7 @@ function drawStreaks(bx, bw, top, H, t, combo) {
 }
 function glowNote(cx, y, w, c) {
   if (!fxOn()) return;
-  g.save(); g.globalCompositeOperation = 'lighter';
+  g.save();
   const tail = g.createLinearGradient(0, y, 0, y - 80);
   tail.addColorStop(0, c + '77'); tail.addColorStop(1, c + '00');
   g.fillStyle = tail; g.fillRect(cx - w * 0.36, y - 80, w * 0.72, 80);
@@ -65,13 +67,13 @@ function glowNote(cx, y, w, c) {
 function drawAura(W, H, combo, ms, beat, hurtFor) {
   if (!fxOn()) return;
   const edge = (c, a) => {
-    for (const [x0, x1] of [[0, 70], [W, W - 70]]) {
-      const grad = g.createLinearGradient(x0, 0, x1, 0);
-      grad.addColorStop(0, c + a); grad.addColorStop(1, c + '00');
-      g.fillStyle = grad; g.fillRect(Math.min(x0, x1), 0, 70, H);
-    }
+    // flat bands fading inward: a smooth gradient costs far more on a slow computer
+    const solid = g.globalAlpha, full = parseInt(a, 16) / 255;
+    g.fillStyle = c;
+    for (let k = 0; k < 7; k++) { g.globalAlpha = solid * full * ((7 - k) / 7) ** 1.6; g.fillRect(k * 8, 0, 8, H); g.fillRect(W - k * 8 - 8, 0, 8, H); }
+    g.globalAlpha = solid;
   };
-  if (combo >= 10) edge(combo >= 50 ? COL[Math.floor(ms / 160) % 4] : COL[1], beat > 0.4 ? '99' : '55');
+  if (combo >= 10 && MODE.extras) edge(combo >= 50 ? COL[Math.floor(ms / 160) % 4] : COL[1], beat > 0.4 ? '99' : '55');
   if (hurtFor < 260) edge('#ff3048', 'cc');
 }
 
@@ -122,7 +124,7 @@ function calFinish() {
 }
 function drawCalib(ms) {
   if ($('calib').hidden) return;
-  const el = $('calpad'), dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight; if (!w) return;
+  const el = $('calpad'), dpr = menuPixels(), w = el.clientWidth, h = el.clientHeight; if (!w) return;
   if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
   g = el.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const p = 60 / CAL.bpm, t = cal.on ? heardAt(ms) - cal.start : -1;

@@ -122,11 +122,17 @@ function quirk(id, x, y, s, ms) {
 const tastes = (c, stars, love) => fill(personOf(c.id)[love && stars > 1 ? 'love' : stars === 3 ? 'great' : stars === 2 ? 'ok' : 'bad'], c);
 
 // ---- artifact secrets: only the keeper can tell you, after a good meal ----
+// save.hints[id]: true once the riddle is told, 2 once the keeper has spelled it out
+const hintNames = { dish: id => DISHES.find(d => d.id === id).name, cat: id => CATS.find(c => c.id === id).name, game: id => GAMES[id].name };
+const stepsHtml = a => `<ol class="steps">${clearSteps(a, hintNames).map(t => `<li>${t}</li>`).join('')}</ol>`;
 function learnSecret(c, stars) {
-  const a = secretsOf(c.id).find(a => !save.hints[a.id] && !save.arts.includes(a.id)); // one per meal
-  if (!a || stars < 2) return '';
-  save.hints[a.id] = true;
-  return `<div class="secret"><b>💬 ${c.name}:</b> ${fill(personOf(c.id).secretTell, c)}<br><i>“${a.hint}”</i><br><small>Added to Artifacts.</small></div>`;
+  if (stars < 2) return '';
+  const left = secretsOf(c.id).filter(a => !save.arts.includes(a.id));
+  // cooking again first explains a riddle already told, then moves on to the next secret
+  const vague = left.find(a => save.hints[a.id] && save.hints[a.id] !== 2), a = vague || left.find(a => !save.hints[a.id]); // one per meal
+  if (!a) return '';
+  save.hints[a.id] = vague ? 2 : true;
+  return `<div class="secret"><b>💬 ${c.name}:</b> ${vague ? 'Still puzzled? Listen, step by step.' : fill(personOf(c.id).secretTell, c)}<br><i>“${a.hint}”</i>${vague ? stepsHtml(a) : '<br><small>Cook for me again and I will spell it out.</small>'}<br><small>Added to Artifacts.</small></div>`;
 }
 
 // ---- the Talk screen ----
@@ -142,13 +148,19 @@ function openTalk(id) {
 function say(line) {
   const c = talk.cat;
   talk.line = line; talk.at = performance.now();
-  $('tline').textContent = line;
+  $('tline').innerHTML = `<span>${line}</span>`;
+  $('tline').parentNode.scrollTop = 0; // the buttons are below, so bring the answer back into view
   $('ttrait').textContent = `${personOf(c.id).trait} · friendship ${level_(c.id)} · ♥ ${save.hearts[c.id] % 5}/5`;
 }
 function reply(what) {
   const c = talk.cat, p = personOf(c.id), lv = level_(c.id);
   act('ask:' + what);
-  if (what === 'how') {
+  if (what === 'code') {
+    if (lv < FRIEND_NEEDED) return say(`A code? Maybe, when we are better friends. Cook for me a few more times. (friendship ${lv}/${FRIEND_NEEDED})`);
+    if (save.gifts.includes(c.id)) return say(fill('You already used my code. I hope you like the present! {s}!', c));
+    const code = codeOf(save, c.id); persist();
+    say(`Only for you: <b style="white-space:nowrap">${arrows(code)}</b><br>Put it in Settings → Secret code.`);
+  } else if (what === 'how') {
     const h = save.hungry[c.id];
     say(h ? fill(p.hungry, c) + ` I keep thinking about ${DISHES.find(d => d.id === h.dish).name.toLowerCase()}.` : fill(lv >= 2 ? p.close : p.fine, c));
   } else if (what === 'food') {
@@ -161,16 +173,16 @@ function reply(what) {
   } else if (what === 'secret') {
     const left = secretsOf(c.id).filter(a => !save.arts.includes(a.id)), told = left.filter(a => save.hints[a.id]);
     if (!left.length) say(fill('You found everything I knew about! My secrets did their job.', c));
-    else if (told.length) say(`${fill(p.secretTell, c)} ${told.map(a => `“${a.hint}”`).join(' And also: ')}${told.length < left.length ? ' I know one more. Cook for me again.' : ''}`);
+    else if (told.length) say(`${fill(p.secretTell, c)} ${told.map(a => `“${a.hint}”${save.hints[a.id] === 2 ? stepsHtml(a) : ''}`).join(' And also: ')}${told.some(a => save.hints[a.id] !== 2) ? ' Cook for me again and I will spell it out.' : told.length < left.length ? ' I know one more. Cook for me again.' : ''}`);
     else say(fill(p.secretWait, c));
   }
 }
 function drawTalk() {
   if (!talk || $('talk').hidden || $('menu').style.display === 'none') return;
-  const el = $('tface'), dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight; if (!w) return;
+  const el = $('tface'), dpr = menuPixels(), w = el.clientWidth, h = el.clientHeight; if (!w) return;
   if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
   g = el.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const c = talk.cat, ms = performance.now(), speaking = ms - talk.at < Math.min(2200, talk.line.length * 45);
+  const c = talk.cat, ms = performance.now(), speaking = ms - talk.at < Math.min(2200, talk.line.replace(/<[^>]*>/g, '').length * 45);
   const bob = calm ? 0 : Math.sin(ms / 420) * 2, s = Math.min(38, h * 0.25), x = w / 2, y = h - 22 - s * 1.35 + bob;
   kitchenScene(w, h, ms / 1000);
   oval(x, h - 22, s * 1.05, s * 0.95, c.col); oval(x, h - 16, s * 0.55, s * 0.6, '#ffffff66', 0);

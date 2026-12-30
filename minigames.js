@@ -82,13 +82,24 @@ function makeSudoku(givens) {
   return { sol, puz, cur: [...puz] };
 }
 function fillSudoku(s, n) {
-  const i = s.sel;
-  if (i < 0 || s.puz[i]) return '';
-  if (s.plus) remember(s, ['cur', 'notes']);
-  if (s.plus && s.noting && n) { const at = s.notes[i].indexOf(n); at < 0 ? s.notes[i].push(n) : s.notes[i].splice(at, 1); s.cur[i] = 0; return ''; }
-  s.cur[i] = n;
-  if (s.plus) { s.notes[i] = []; if (n === s.sol[i]) for (const j of PEERS[i]) s.notes[j] = s.notes[j].filter(v => v !== n); }
+  const i = s.sel, open = i >= 0 && !s.puz[i];
+  if (!open) { if (n) s.pick = s.pick === n ? 0 : n; return ''; } // no square to write in: just show where this number is
+  if (n) s.pick = n;
+  if (s.noting && n) {
+    if (s.cur[i] === s.sol[i]) return '';
+    remember(s, ['cur', 'notes']);
+    const at = s.notes[i].indexOf(n); at < 0 ? s.notes[i].push(n) : s.notes[i].splice(at, 1); s.cur[i] = 0; return '';
+  }
+  if (s.cur[i] === n && !(n === 0 && s.notes[i].length)) return '';
+  remember(s, ['cur', 'notes']);
+  s.cur[i] = n; s.notes[i] = [];
+  if (s.plus && n === s.sol[i]) for (const j of PEERS[i]) s.notes[j] = s.notes[j].filter(v => v !== n);
   return s.cur.every((v, k) => v === s.sol[k]) ? 'win' : '';
+}
+// pencil every number that still fits into every empty square
+function pencilAll(s) {
+  remember(s, ['cur', 'notes']);
+  s.cur.forEach((v, i) => { if (!v) s.notes[i] = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => !PEERS[i].some(j => s.cur[j] === n)); });
 }
 
 // ---------------- Sliding puzzle ----------------
@@ -99,7 +110,7 @@ function slideTile(s, i) {
   const gap = s.tiles.indexOf(0), side = s.side;
   const sameRow = Math.floor(i / side) === Math.floor(gap / side), sameCol = i % side === gap % side;
   if (i === gap || (!sameRow && !sameCol)) return '';
-  if (s.plus) remember(s, ['tiles']);
+  remember(s, ['tiles']);
   const d = (i > gap ? 1 : -1) * (sameRow ? 1 : side);
   for (let j = gap; j !== i; j += d) { s.tiles[j] = s.tiles[j + d]; s.tiles[j + d] = 0; }
   s.moves++;
@@ -153,7 +164,7 @@ function lightsSolve(b, side) {
 // ---------------- the games ----------------
 const GAMES = {
   mines: {
-    name: 'Minesweeper', icon: '💣', help: 'Open every safe square. Right-click or use Flag mode to mark mines.',
+    name: 'Minesweeper', icon: '💣', help: 'Open every safe square. Right-click, press and hold, or use Flag mode to mark mines. Tap a number with all its flags to open the rest.',
     extras: ['3 hearts: a mine costs one heart instead of the game', '💡 Safe squares on demand', '📡 Radar that clears a 3×3 area', 'Bigger boards'],
     create(level, plus) { const [w, h, m] = (plus ? [[9, 10, 13], [10, 11, 21], [10, 14, 32]] : [[8, 8, 8], [9, 9, 14], [10, 12, 26]])[lvl(level)]; return { w, h, m, mines: null, open: Array(w * h).fill(0), flag: Array(w * h).fill(0), flagging: false, lives: 3, safe: 3, radar: 1, aim: false }; },
     view(s, over) {
@@ -188,24 +199,33 @@ const GAMES = {
     },
   },
   sudoku: {
-    name: 'Sudoku', icon: '🔢', help: 'Fill every row, column and box with 1 to 9. Tap a square, then a number.',
-    extras: ['✏️ Pencil notes that tidy themselves', '↩️ Undo', '💡 3 hints', 'Wrong numbers are marked at once'],
-    create(level, plus) { return { sel: -1, notes: range(81).map(() => []), noting: false, hints: 3, ...makeSudoku([44, 35, 29][lvl(level)]) }; },
+    name: 'Sudoku', icon: '🔢', help: 'Fill every row, column and box with 1 to 9. Press a number to see where it already is (green) and where it cannot go (shaded). ✏️ pencils small marks, ⌫ erases.',
+    extras: ['✏️ Pencil notes that tidy themselves', '🪄 Pencil all the notes at once', '💡 3 hints', 'Wrong numbers are marked at once'], undo: true,
+    create(level, plus) { return { sel: -1, pick: 0, notes: range(81).map(() => []), noting: false, hints: 3, ...makeSudoku([44, 35, 29][lvl(level)]) }; },
     view(s) {
+      const pick = s.pick || 0;
       const cells = s.cur.map((n, i) => {
         const bad = n && (PEERS[i].some(j => s.cur[j] === n) || (s.plus && n !== s.sol[i]));
-        const same = s.plus && n && s.sel >= 0 && s.cur[s.sel] === n;
-        return [(s.puz[i] ? 'given' : 'mine') + (i === s.sel ? ' sel' : bad ? ' bad' : same ? ' same' : ''), n || (s.plus && s.notes[i].length ? `<i class="notes">${[...s.notes[i]].sort().join('')}</i>` : '')];
+        const same = pick && n === pick, shut = pick && !n && PEERS[i].some(j => s.cur[j] === pick);
+        const notes = s.notes[i].length ? `<i class="notes">${[...s.notes[i]].sort().map(v => v === pick ? `<b>${v}</b>` : v).join('')}</i>` : '';
+        return [(s.puz[i] ? 'given' : 'mine') + (i === s.sel ? ' sel' : bad ? ' bad' : same ? ' same' : shut ? ' shut' : ''), n || notes];
       });
-      const pad = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="num" data-arg="${n}">${n}${s.plus ? `<sub>${9 - s.cur.filter(v => v === n).length}</sub>` : ''}</button>`).join('') + '<button data-act="num" data-arg="0" aria-label="Erase">⌫</button>' +
-        (s.plus ? `<br><button data-act="note" class="${s.noting ? 'on' : ''}">✏️ Notes ${s.noting ? 'on' : 'off'}</button>` + btn('undo', '↩️ Undo') + btn('hint', '💡 Hint', s.hints) : '');
-      return { cols: 9, ratio: 1, cells, pad, status: '' };
+      const pad = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { const left = 9 - s.cur.filter(v => v === n).length;
+        return `<button data-act="num" data-arg="${n}" class="num${n === pick ? ' on' : ''}${left > 0 ? '' : ' used'}" aria-label="${n}, ${Math.max(0, left)} left">${n}<sub>${Math.max(0, left)}</sub></button>`; }).join('') +
+        `<br><button data-act="note" class="${s.noting ? 'on' : ''}" aria-pressed="${s.noting}">✏️ Pencil ${s.noting ? 'on' : 'off'}</button><button data-act="num" data-arg="0">⌫ Erase</button>` + btn('undo', '↩️ Undo') +
+        (s.plus ? btn('fill', '🪄 Notes') + btn('hint', '💡 Hint', s.hints) : '');
+      return { cols: 9, ratio: 1, cells, pad, status: pick ? `${pick}: ${Math.max(0, 9 - s.cur.filter(v => v === pick).length)} still to place` : '' };
     },
-    tap(s, i) { s.sel = i; return ''; },
+    tap(s, i) {
+      if (s.sel === i) s.sel = -1; // tap again to let go, so the number buttons only highlight
+      else { s.sel = i; if (s.cur[i]) s.pick = s.cur[i]; }
+      return '';
+    },
     act(s, name, arg) {
       if (name === 'num') return fillSudoku(s, +arg);
       if (name === 'note') s.noting = !s.noting;
       if (name === 'undo') undo(s, ['cur', 'notes']);
+      if (name === 'fill' && s.plus) pencilAll(s);
       if (name === 'hint' && s.hints) {
         const i = s.sel >= 0 && s.cur[s.sel] !== s.sol[s.sel] ? s.sel : s.cur.findIndex((v, k) => v !== s.sol[k]);
         if (i >= 0) { s.hints--; s.sel = i; const was = s.noting; s.noting = false; const r = fillSudoku(s, s.sol[i]); s.noting = was; return r; }
@@ -217,7 +237,7 @@ const GAMES = {
       if (m) return fillSudoku(s, +m[1]);
       if (e.code === 'Backspace' || e.code === 'Delete') return fillSudoku(s, 0);
       if (move) { e.preventDefault(); s.sel = s.sel < 0 ? 0 : (s.sel + move + 81) % 81; return ''; }
-      if (e.code === 'KeyN' && s.plus) { s.noting = !s.noting; return ''; }
+      if (e.code === 'KeyN') { s.noting = !s.noting; return ''; }
       return null;
     },
   },
@@ -257,7 +277,8 @@ const GAMES = {
   },
   slide: {
     name: 'Sliding puzzle', icon: '🧩', help: 'Slide the tiles into order, with the gap at the end.',
-    extras: ['🖼 Puzzle a picture of your friend', '↩️ Undo', '🔍 Look at the finished picture', '✅ Tiles that are in place glow'],
+    undo: true,
+    extras: ['🖼 Puzzle a picture of your friend', '🔍 Look at the finished picture', '✅ Tiles that are in place glow'],
     create(level, plus) {
       const side = [3, 4, 4][lvl(level)], tiles = range(side * side).map(i => (i + 1) % (side * side));
       let gap = tiles.length - 1, last = -1;
@@ -276,7 +297,7 @@ const GAMES = {
         return ['pic' + (!s.look && n === i + 1 ? ' placed' : ''), s.numbers ? `<i>${n}</i>` : '', `background-image:url(${picture});background-size:${s.side * 100}% ${s.side * 100}%;background-position:${c * 100 / (s.side - 1)}% ${r * 100 / (s.side - 1)}%`];
       });
       return { cols: s.side, ratio: 1, cells, status: `${s.moves} moves`,
-        pad: s.plus ? btn('undo', '↩️ Undo') + `<button data-act="look" class="${s.look ? 'on' : ''}">🔍 Picture</button><button data-act="numbers" class="${s.numbers ? 'on' : ''}">🔢 Numbers</button>` : '' };
+        pad: btn('undo', '↩️ Undo') + (s.plus ? `<button data-act="look" class="${s.look ? 'on' : ''}">🔍 Picture</button><button data-act="numbers" class="${s.numbers ? 'on' : ''}">🔢 Numbers</button>` : '') };
     },
     tap(s, i) { return s.look ? '' : slideTile(s, i); },
     act(s, name) { if (name === 'undo' && undo(s, ['tiles'])) s.moves++; if (name === 'look') s.look = !s.look; if (name === 'numbers') s.numbers = !s.numbers; return ''; },
@@ -306,7 +327,8 @@ const GAMES = {
   },
   lights: {
     name: 'Lights Out', icon: '💡', help: 'Tapping a lantern flips it and its neighbours. Put every lantern out.',
-    extras: ['💡 Hints that show a correct tap', '↩️ Undo', '⭐ Beat the par for bonus coins', 'Up to a 6×6 board'],
+    undo: true,
+    extras: ['💡 Hints that show a correct tap', '⭐ Beat the par for bonus coins', 'Up to a 6×6 board'],
     create(level, plus) {
       const side = (plus ? [4, 5, 6] : [3, 4, 5])[lvl(level)], board = Array(side * side).fill(0);
       while (!board.some(Boolean)) shuffled(range(side * side)).slice(0, [3, 6, 9][lvl(level)] + (plus ? 2 : 0)).forEach(i => press(board, side, i));
@@ -314,10 +336,10 @@ const GAMES = {
     },
     view(s) {
       return { cols: s.side, ratio: 1, cells: s.board.map((v, i) => [(v ? 'lit' : 'dark') + (i === s.hint ? ' hint' : ''), v ? '🏮' : '']),
-        pad: s.plus ? btn('undo', '↩️ Undo') + btn('hint', '💡 Hint', s.hints) : '', status: `${s.moves} taps${s.plus ? ' · par ' + s.par : ''}` };
+        pad: btn('undo', '↩️ Undo') + (s.plus ? btn('hint', '💡 Hint', s.hints) : ''), status: `${s.moves} taps${s.plus ? ' · par ' + s.par : ''}` };
     },
     tap(s, i) {
-      if (s.plus) remember(s, ['board']);
+      remember(s, ['board']);
       press(s.board, s.side, i); s.moves++; s.hint = -1;
       if (s.board.some(Boolean)) return '';
       if (s.plus) s.bonus = s.moves <= s.par ? 50 : 0;

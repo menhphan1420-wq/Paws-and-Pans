@@ -104,6 +104,8 @@ function makePicture(n) {
     if (lineSolvable(rows, cols)) return { sol, rows, cols };
   }
 }
+// the square a board button stands for, or -1 for a clue
+const pictureSquare = (s, i) => { const x = i % (s.side + 1) - 1, y = Math.floor(i / (s.side + 1)) - 1; return x < 0 || y < 0 ? -1 : y * s.side + x; };
 // any picture that matches every clue counts
 const pictureDone = s => range(s.side).every(k => runs(rowOf(s.cells, s.side, k)) === s.rows[k] && runs(colOf(s.cells, s.side, k)) === s.cols[k]);
 
@@ -143,7 +145,7 @@ function snakeStep(s) {
 
 Object.assign(GAMES, {
   recipe: {
-    name: 'Secret Recipe', icon: '🧑‍🍳', help: 'Guess the hidden ingredients in order. ● means right one, right place. ○ means right one, wrong place.',
+    name: 'Secret Recipe', icon: '🧑‍🍳', help: 'Guess the hidden ingredients in order. ● means right one, right place. ○ means right one, wrong place. Use Rule out to cross off ingredients you know are wrong.',
     extras: ['🔁 Ingredients can repeat', '💡 2 hints that fill in a correct ingredient', '⭐ Bonus coins for every try left over', 'Longer recipes and more ingredients'],
     create(level, plus) {
       const [len, kinds, tries] = (plus ? [[4, 5, 8], [4, 6, 8], [5, 7, 10]] : [[3, 5, 8], [4, 5, 8], [4, 6, 8]])[lvl(level)];
@@ -157,8 +159,8 @@ Object.assign(GAMES, {
         for (let i = 0; i < len; i++) { const v = done ? done.guess[i] : now ? s.cur[i] : -1; cells.push([(now ? 'now' : done ? 'past' : 'later') + (now && s.pinned.includes(i) ? ' pinned' : ''), v >= 0 ? FOODS[v] : '']); }
         cells.push(['score', done ? '●'.repeat(done.exact) + '○'.repeat(done.near) || '–' : '']);
       }
-      const pad = range(s.kinds).map(n => `<button data-act="food" data-arg="${n}">${FOODS[n]}</button>`).join('') +
-        '<br><button data-act="erase" aria-label="Erase">⌫</button><button data-act="check" class="alt">✔ Check</button>' + (s.plus ? btn('hint', '💡 Hint', s.hints) : '');
+      const pad = range(s.kinds).map(n => `<button data-act="food" data-arg="${n}" class="${(s.out || []).includes(n) ? 'out' : ''}">${FOODS[n]}</button>`).join('') +
+        '<br><button data-act="erase" aria-label="Erase">⌫</button><button data-act="check" class="alt">✔ Check</button>' + `<button data-act="rule" class="${s.ruling ? 'on' : ''}">🚫 Rule out</button>` + (s.plus ? btn('hint', '💡 Hint', s.hints) : '');
       return { cols: len + 1, ratio: (len + 1) / s.tries, cells, pad,
         status: over ? `The recipe was ${s.code.map(v => FOODS[v]).join(' ')}` : `${s.tries - s.rows.length} tries left` };
     },
@@ -168,7 +170,9 @@ Object.assign(GAMES, {
       return '';
     },
     act(s, name, arg) {
-      if (name === 'food') { const i = s.cur.indexOf(-1); if (i >= 0) s.cur[i] = +arg; }
+      if (name === 'rule') s.ruling = !s.ruling;
+      if (name === 'food' && s.ruling) { const out = s.out || (s.out = []), at = out.indexOf(+arg); at < 0 ? out.push(+arg) : out.splice(at, 1); }
+      else if (name === 'food') { const i = s.cur.indexOf(-1); if (i >= 0) s.cur[i] = +arg; }
       if (name === 'erase') for (let i = s.cur.length - 1; i >= 0; i--) if (s.cur[i] >= 0 && !s.pinned.includes(i)) { s.cur[i] = -1; break; }
       if (name === 'check') return recipeCheck(s);
       if (name === 'hint' && s.hints) {
@@ -195,7 +199,7 @@ Object.assign(GAMES, {
     key(s, e) { const m = e.code.match(/^(?:Digit|Numpad)([1-8])$/); return m && +m[1] <= s.w ? fourPlay(s, +m[1] - 1) : null; },
   },
   picture: {
-    name: 'Paw Picture', icon: '🖼️', help: 'The numbers tell how many filled squares sit together in each row and column. Tap to fill, tap again for ✖.',
+    name: 'Paw Picture', icon: '🖼️', help: 'The numbers tell how many filled squares sit together in each row and column. Tap to fill, tap again for ✖. Drag to paint a whole line.', undo: true,
     extras: ['💡 3 hints', '🔎 Check for mistakes, twice', '✅ Finished clues fade out', 'Bigger pictures, up to 10×10'],
     create(level, plus) {
       const side = (plus ? [6, 8, 10] : [5, 6, 8])[lvl(level)];
@@ -209,22 +213,27 @@ Object.assign(GAMES, {
         cells.push(clue('side', y, s.rows[y], rowOf(s.cells, n, y)));
         for (let x = 0; x < n; x++) { const i = y * n + x, v = s.cells[i]; cells.push(['sq' + (v === 1 ? ' full' : '') + (s.wrong.includes(i) ? ' bad' : ''), v === 2 ? '✖' : '']); }
       }
-      const pad = `<button data-act="cross" class="${s.crossing ? 'on' : ''}">✖ Cross ${s.crossing ? 'on' : 'off'}</button>` + (s.plus ? btn('hint', '💡 Hint', s.hints) + btn('check', '🔎 Check', s.checks) : '');
+      const pad = `<button data-act="cross" class="${s.crossing ? 'on' : ''}">✖ Cross ${s.crossing ? 'on' : 'off'}</button>` + btn('undo', '↩️ Undo') + (s.plus ? btn('hint', '💡 Hint', s.hints) + btn('check', '🔎 Check', s.checks) : '');
       return { cols: n + 1, ratio: 1, template: `minmax(0,1.9fr) repeat(${n},minmax(0,1fr))`, cells, pad, status: s.wrong.length ? `${s.wrong.length} squares are wrong` : '' };
     },
     tap(s, i, cross) {
       const x = i % (s.side + 1) - 1, y = Math.floor(i / (s.side + 1)) - 1;
       if (x < 0 || y < 0) return '';
       const k = y * s.side + x, mark = cross || s.crossing ? 2 : 1;
+      remember(s, ['cells']);
       s.cells[k] = cross || s.crossing ? (s.cells[k] === mark ? 0 : mark) : (s.cells[k] + 1) % 3;
       s.wrong = [];
       return pictureDone(s) ? 'win' : '';
     },
+    // dragging: the first square decides what the whole stroke writes
+    stroke(s, i) { const k = pictureSquare(s, i); if (k < 0) return null; remember(s, ['cells']); const mark = s.crossing ? 2 : 1; return s.cells[k] === mark ? 0 : mark; },
+    paint(s, i, v) { const k = pictureSquare(s, i); if (k < 0) return ''; s.cells[k] = v; s.wrong = []; return pictureDone(s) ? 'win' : ''; },
     act(s, name) {
+      if (name === 'undo' && undo(s, ['cells'])) s.wrong = [];
       if (name === 'cross') s.crossing = !s.crossing;
       if (name === 'hint' && s.hints) {
         const left = range(s.side * s.side).filter(i => s.sol[i] ? s.cells[i] !== 1 : s.cells[i] === 1);
-        if (left.length) { s.hints--; const k = left[rnd(left.length)]; s.cells[k] = s.sol[k] ? 1 : 2; s.wrong = []; return pictureDone(s) ? 'win' : ''; }
+        if (left.length) { remember(s, ['cells']); s.hints--; const k = left[rnd(left.length)]; s.cells[k] = s.sol[k] ? 1 : 2; s.wrong = []; return pictureDone(s) ? 'win' : ''; }
       }
       if (name === 'check' && s.checks) { s.checks--; s.wrong = range(s.side * s.side).filter(i => s.cells[i] === 1 ? !s.sol[i] : s.cells[i] === 2 && s.sol[i]); }
       return '';

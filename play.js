@@ -18,7 +18,7 @@ function openPlay(id, type) {
   const s = current_();
   if (s && s.type === 'echo') { s.showing = true; s.t = -0.8; } // show the pattern again after coming back
   if (s && s.type === 'snake') { s.started = false; s.turns = []; } // wait for Start, so it cannot crash unseen
-  $('pad').sig = null; gameSound = -1;
+  $('pad').sig = null; gameSound = -1; $('gquit').textContent = 'Give up';
   panel('play'); drawGame();
 }
 // a square picture of the friend, for the Plus sliding puzzle
@@ -33,12 +33,14 @@ function portrait() {
   }
   return portraitUrl;
 }
+// writes only what changed: live games redraw ten times a second, and rebuilding everything each time stutters
+const put = (el, html) => { if (el.html !== html) { el.innerHTML = el.html = html; } };
 function drawGame() {
   const id = gameCat.id, type = gameType, game = GAMES[type], s = save.games[type] || endedState, plus = s ? s.plus : !!save.plus[type];
   $('gtitle').textContent = `${game.icon} ${game.name}${plus ? '+' : ''} with ${gameCat.name}`;
-  $('ghelp').textContent = game.help;
+  put($('ghelp'), game.help);
   $('gquit').hidden = !save.games[type];
-  $('gpick').innerHTML = CAT_GAMES[id].length < 2 ? '' : CAT_GAMES[id].map(t => `<button data-pick="${t}" class="${t === type ? 'on' : ''}" aria-pressed="${t === type}">${GAMES[t].icon} ${GAMES[t].name}</button>`).join(''); $('gquit').textContent = 'Give up';
+  put($('gpick'), CAT_GAMES[id].length < 2 ? '' : CAT_GAMES[id].map(t => `<button data-pick="${t}" class="${t === type ? 'on' : ''}" aria-pressed="${t === type}">${GAMES[t].icon} ${GAMES[t].name}</button>`).join(''));
   let start = '';
   if (!isUnlocked(id)) start = `<p>🔒 Serve ${gameCat.name} a dish once to unlock ${game.name} for good.</p><button class="big alt" data-cookfor="${id}">Cook for ${gameCat.name}</button>`;
   else if (!save.games[type]) {
@@ -49,14 +51,14 @@ function drawGame() {
       `<p><small>${treats ? `🍪 ${treats} treat${treats === 1 ? '' : 's'}: a win uses one for the full reward.` : `No treats left: wins pay a little. Cook for ${gameCat.name} to get full rewards.`}</small></p>` +
       (save.records[type + plus] ? `<p><small>Fastest win: ${save.records[type + plus]} s</small></p>` : '');
   }
-  $('gstart').innerHTML = start;
+  put($('gstart'), start);
   const board = $('board'); board.hidden = !s;
   if (!s) { board.textContent = ''; $('pad').textContent = ''; $('gstatus').textContent = ''; return; }
   const view = game.view(s, !save.games[type], type === 'slide' && s.plus ? portrait() : '');
   board.className = type;
   board.style.gridTemplateColumns = view.template || `repeat(${view.cols},1fr)`;
   // as wide as fits, but never so tall that the board needs scrolling on a normal screen
-  board.style.width = `min(100%, 380px, max(230px, calc((100vh - 330px) * ${view.ratio})))`;
+  board.style.width = `min(100%, 460px, max(250px, calc((var(--vh, 1vh) * 100 - 300px) * ${view.ratio})))`;
   // buttons are updated in place, so a tap is not lost while a live game redraws
   while (board.children.length > view.cells.length) board.lastChild.remove();
   while (board.children.length < view.cells.length) { const b = document.createElement('button'); b.dataset.cell = board.children.length; board.append(b); }
@@ -86,7 +88,7 @@ function startGame(level) {
   const id = gameCat.id, type = gameType;
   if (save.games[type] || !isUnlocked(id)) return;
   save.games[type] = newGame(type, level, !!save.plus[type]); endedState = null; gameSound = -1;
-  persist(); $('gnote').textContent = ''; $('board').textContent = ''; $('pad').sig = null; drawGame(); $('gscroll').scrollTop = 0;
+  persist(); $('gnote').textContent = ''; $('board').textContent = ''; $('pad').sig = null; $('gquit').textContent = 'Give up'; drawGame(); $('gscroll').scrollTop = 0;
 }
 // applies the outcome of a move: '', 'win' or 'lose'
 function settle(result) {
@@ -105,9 +107,27 @@ function settle(result) {
   persist(); drawGame(); $('gscroll').scrollTop = 0;
   if (result === 'win') { save.stats.wins = (save.stats.wins || 0) + 1; persist(); act('won:' + s.type); act('deed:game'); }
 }
-function gameInput(fn) { const s = current_(); if (s) settle(fn(GAMES[s.type], s)); }
+let thinking = false;
+function gameInput(fn) { const s = current_(); if (s && !thinking) settle(fn(GAMES[s.type], s)); }
+// where your piece will land, or -1 if the move is not allowed
+function yourSquare(s, i) {
+  if (s.type === 'reversi') return flips(s.board, s.side, i, 1).length ? i : -1;
+  if (s.type !== 'four') return -1;
+  for (let y = s.board.length / s.w - 1; y >= 0; y--) if (!s.board[y * s.w + i % s.w]) return y * s.w + i % s.w;
+  return -1;
+}
+function tapCell(i) {
+  const s = current_(); if (!s || thinking) return;
+  const at = yourSquare(s, i), b = at >= 0 && $('board').children[at];
+  if (!b) return gameInput((game, s) => game.tap(s, i));
+  thinking = true;
+  b.className = (s.type === 'four' ? 'slot' : 'flip') + ' you'; b.textContent = '🐾'; b.sig = null;
+  // two steps, so the piece is on the screen before the thinking starts
+  requestAnimationFrame(() => setTimeout(() => { thinking = false; if (current_() === s) gameInput((game, s) => game.tap(s, i)); }, 0));
+}
 function gameKey(e) {
   const s = current_(), game = s && GAMES[s.type];
+  if (game && game.undo && e.code === 'KeyZ') { e.preventDefault(); return settle(game.act(s, 'undo')); }
   if (!game || !game.key) return;
   const result = game.key(s, e);
   if (result !== null) settle(result);
@@ -118,17 +138,44 @@ $('play').addEventListener('click', e => {
   if (d.start) startGame(d.start);
   if (d.pick && d.pick !== gameType) { $('gnote').textContent = ''; openPlay(gameCat.id, d.pick); }
   // live games react on press (below); this click covers the keyboard
-  if (d.cell !== undefined) { const s = current_(); if (s && (!GAMES[s.type].live || !e.detail)) gameInput((game, s) => game.tap(s, +d.cell)); }
+  if (d.cell !== undefined) { const s = current_(); if (s && (!GAMES[s.type].live || !e.detail)) tapCell(+d.cell); }
   if (d.act) gameInput((game, s) => game.act(s, d.act, d.arg));
   if (d.cookfor) { cat = CATS.find(c => c.id === d.cookfor); tab = 'menu'; kitchen(); }
 });
-let swipe = null, swiped = false;
+let swipe = null, swiped = false, hold = 0, ateClick = false, brush = null;
+const marking = s => s.type === 'mines' || s.type === 'picture' || s.type === 'pipes'; // games with a second kind of tap
+const letGo = () => { clearTimeout(hold); hold = 0; };
 $('board').addEventListener('pointerdown', e => {
-  swipe = [e.clientX, e.clientY]; swiped = false;
+  swipe = [e.clientX, e.clientY]; swiped = false; ateClick = false; brush = null; letGo();
   const b = e.target.closest('button'), s = current_();
-  if (b && s && GAMES[s.type].live) gameInput((game, s) => game.tap(s, +b.dataset.cell));
+  if (!b || !s) return;
+  const i = +b.dataset.cell;
+  if (GAMES[s.type].live) gameInput((game, s) => game.tap(s, i));
+  if (GAMES[s.type].paint && e.button === 0) brush = { first: i, last: i, value: null };
+  // press and hold on a touch screen does what right-click does with a mouse
+  if (marking(s) && e.pointerType !== 'mouse') hold = setTimeout(() => {
+    hold = 0; if (!b.isConnected) return;
+    ateClick = true; brush = null; navigator.vibrate?.(25);
+    gameInput((game, s) => game.tap(s, i, true));
+  }, 450);
 });
+$('board').addEventListener('pointermove', e => {
+  if (!swipe) return;
+  if (Math.hypot(e.clientX - swipe[0], e.clientY - swipe[1]) > 10) letGo();
+  const s = current_(); if (!brush || !s || !e.buttons) return;
+  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#board button');
+  if (!b || +b.dataset.cell === brush.last) return;
+  const i = brush.last = +b.dataset.cell, game = GAMES[s.type];
+  if (brush.value === null) { // it is a drag, not a tap
+    brush.value = game.stroke(s, brush.first);
+    if (brush.value === null) { brush = null; return; }
+    ateClick = true; letGo(); settle(game.paint(s, brush.first, brush.value));
+  }
+  if (current_() === s) settle(game.paint(s, i, brush.value));
+});
+$('board').addEventListener('pointercancel', () => { letGo(); brush = null; swipe = null; });
 $('board').addEventListener('pointerup', e => {
+  letGo(); brush = null;
   const s = current_(); if (!swipe || !s || (s.type !== 'merge' && s.type !== 'snake')) return;
   const dx = e.clientX - swipe[0], dy = e.clientY - swipe[1]; swipe = null;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
@@ -136,13 +183,17 @@ $('board').addEventListener('pointerup', e => {
   if (s.type === 'snake') s.started = true;
   gameInput((game, s) => game.act(s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')));
 });
-$('board').addEventListener('click', e => { if (swiped) { e.stopPropagation(); swiped = false; } }, true);
+// after a swipe, a hold or a painted line, the click that follows must not count as a tap
+$('board').addEventListener('click', e => { if ((swiped || ateClick) && e.detail) { e.stopPropagation(); swiped = ateClick = false; } }, true);
 $('board').addEventListener('contextmenu', e => {
   e.preventDefault(); const b = e.target.closest('button'), s = current_();
-  if (b && s && (s.type === 'mines' || s.type === 'picture' || s.type === 'pipes')) gameInput((game, s) => game.tap(s, +b.dataset.cell, true));
+  if (ateClick || !b || !s || !marking(s)) return; // a hold that already counted
+  if (hold) { ateClick = true; letGo(); }
+  brush = null;
+  gameInput((game, s) => game.tap(s, +b.dataset.cell, true));
 });
 $('gquit').onclick = () => {
-  if ($('gquit').textContent === 'Give up') { $('gquit').textContent = 'Tap again to give up'; return; }
+  if ($('gquit').textContent === 'Give up') { $('gquit').textContent = 'Tap again to give up'; setTimeout(() => $('gquit').textContent = 'Give up', 3000); return; }
   delete save.games[gameType]; endedState = null; persist(); $('gnote').textContent = 'Game put away.'; $('board').textContent = ''; drawGame();
 };
 // clock: only runs while the game is on screen

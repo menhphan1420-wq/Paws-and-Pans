@@ -21,10 +21,10 @@ function floodBest(cells, side, colors) {
 }
 function floodMove(s, color) {
   if (color === s.cells[0]) return '';
-  if (s.plus) remember(s, ['cells', 'left']);
+  remember(s, ['cells', 'left']);
   s.hint = -1; flood(s.cells, s.side, color); s.left--;
   if (s.cells.every(v => v === s.cells[0])) { if (s.plus) s.bonus = s.left * 5; return 'win'; }
-  return s.left <= 0 && !(s.plus && s.undos) ? 'lose' : '';
+  return s.left <= 0 ? 'lose' : '';
 }
 
 // ---------------- Lantern Lines (turn the pipes until everything is lit) ----------------
@@ -157,30 +157,32 @@ function flipPlay(s, i) {
 
 Object.assign(GAMES, {
   flood: {
-    name: 'Paint Bowl', icon: '🎨', help: 'Pick a color to paint outward from the top-left corner. Make the whole board one color before you run out of moves.',
-    extras: ['↩️ 2 undos', '💡 2 hints', '⭐ Bonus coins for every move left over', 'Bigger bowls'],
+    name: 'Paint Bowl', icon: '🎨', help: 'Pick a color to paint outward from the top-left corner. The small number on each color is how many squares it would add. Make the whole board one color before you run out of moves.',
+    extras: ['💡 2 hints', '⭐ Bonus coins for every move left over', 'Bigger bowls'], undo: true,
     create(level, plus) {
       const side = (plus ? [10, 12, 14] : [8, 10, 12])[lvl(level)], colors = [4, 5, 6][lvl(level)], cells = range(side * side).map(() => rnd(colors));
       let need = 0; for (const t = [...cells]; !t.every(v => v === t[0]); need++) flood(t, side, floodBest(t, side, colors));
-      return { side, colors, cells, left: need + [4, 3, 2][lvl(level)], undos: 2, hints: 2, hint: -1 };
+      return { side, colors, cells, left: need + [4, 3, 2][lvl(level)], hints: 2, hint: -1 };
     },
     view(s) {
       const area = floodArea(s.cells, s.side);
-      const pad = range(s.colors).map(c => `<button data-act="color" data-arg="${c}" class="paint${c === s.hint ? ' on' : ''}" style="background:${PAINT[c]}" aria-label="Color ${c + 1}">${c === s.hint ? '💡' : c + 1}</button>`).join('') +
-        (s.plus ? '<br>' + btn('undo', '↩️ Undo', s.undos) + btn('hint', '💡 Hint', s.hints) : '');
+      const gain = c => { if (c === s.cells[0]) return 0; const t = [...s.cells]; flood(t, s.side, c); return floodArea(t, s.side).size - area.size; };
+      const pad = range(s.colors).map(c => `<button data-act="color" data-arg="${c}" class="paint${c === s.hint ? ' on' : ''}" style="background:${PAINT[c]}" aria-label="Color ${c + 1}, adds ${gain(c)}">${c === s.hint ? '💡' : c + 1}<sub>+${gain(c)}</sub></button>`).join('') +
+        '<br>' + btn('undo', '↩️ Undo') + (s.plus ? btn('hint', '💡 Hint', s.hints) : '');
       return { cols: s.side, ratio: 1, cells: s.cells.map((v, i) => ['dab' + (area.has(i) ? ' mine' : ''), v + 1, `background:${PAINT[v]}`]), pad, status: `${s.left} moves left` };
     },
     tap(s, i) { return s.left > 0 ? floodMove(s, s.cells[i]) : ''; },
     act(s, name, arg) {
       if (name === 'color') return s.left > 0 ? floodMove(s, +arg) : '';
-      if (name === 'undo' && s.undos && undo(s, ['cells', 'left'])) { s.undos--; s.hint = -1; }
+      if (name === 'undo' && undo(s, ['cells', 'left'])) s.hint = -1;
       if (name === 'hint' && s.hints && s.hint < 0) { s.hints--; s.hint = floodBest(s.cells, s.side, s.colors); }
       return '';
     },
   },
   pipes: {
-    name: 'Lantern Lines', icon: '🏮', help: 'Tap a tile to turn it. Connect every tile to the lantern in the middle.',
-    extras: ['💡 3 hints that set a tile right and lock it', '🔒 Lock tiles you are sure of', '⭐ Bonus coins for few turns', 'Bigger nets, up to 7×7'],
+    name: 'Lantern Lines', icon: '🏮', help: 'Tap a tile to turn it. Connect every tile to the lantern in the middle. Right-click, press and hold, or use Lock to keep a tile you are sure of.',
+    undo: true,
+    extras: ['💡 3 hints that set a tile right and lock it', '⭐ Bonus coins for few turns', 'Bigger nets, up to 7×7'],
     create(level, plus) {
       const side = (plus ? [5, 6, 7] : [4, 5, 6])[lvl(level)], sol = pipeTree(side);
       let tiles, par;
@@ -194,12 +196,13 @@ Object.assign(GAMES, {
     view(s) {
       const lit = pipeLit(s.tiles, s.side), mid = Math.floor(s.tiles.length / 2);
       return { cols: s.side, ratio: 1, cells: s.tiles.map((m, i) => ['pipe' + (lit.has(i) ? ' lit' : '') + (s.lock[i] ? ' locked' : '') + (i === mid ? ' source' : ''), pipeSvg(m)]),
-        pad: s.plus ? `<button data-act="lock" class="${s.locking ? 'on' : ''}">🔒 Lock ${s.locking ? 'on' : 'off'}</button>` + btn('hint', '💡 Hint', s.hints) : '',
+        pad: `<button data-act="lock" class="${s.locking ? 'on' : ''}">🔒 Lock ${s.locking ? 'on' : 'off'}</button>` + btn('undo', '↩️ Undo') + (s.plus ? btn('hint', '💡 Hint', s.hints) : ''),
         status: `${lit.size}/${s.tiles.length} lit · ${s.moves} turns${s.plus ? ' · par ' + s.par : ''}` };
     },
     tap(s, i, lock) {
-      if (s.plus && (lock || s.locking)) { s.lock[i] ^= 1; return ''; }
+      if (lock || s.locking) { s.lock[i] ^= 1; return ''; }
       if (s.lock[i]) return '';
+      remember(s, ['tiles', 'lock']);
       s.tiles[i] = turnTile(s.tiles[i]); s.moves++;
       if (!pipeDone(s)) return '';
       if (s.plus) s.bonus = s.moves <= s.par ? 40 : 0;
@@ -207,19 +210,21 @@ Object.assign(GAMES, {
     },
     act(s, name) {
       if (name === 'lock') s.locking = !s.locking;
+      if (name === 'undo') undo(s, ['tiles', 'lock']);
       if (name === 'hint' && s.hints) {
         const wrong = range(s.tiles.length).filter(i => s.tiles[i] !== s.sol[i]);
-        if (wrong.length) { s.hints--; const i = wrong[rnd(wrong.length)]; s.tiles[i] = s.sol[i]; s.lock[i] = 1; return pipeDone(s) ? 'win' : ''; }
+        if (wrong.length) { remember(s, ['tiles', 'lock']); s.hints--; const i = wrong[rnd(wrong.length)]; s.tiles[i] = s.sol[i]; s.lock[i] = 1; return pipeDone(s) ? 'win' : ''; }
       }
       return '';
     },
   },
   jars: {
     name: 'Spice Jars', icon: '🫙', help: 'Tap a jar, then another, to pour. Spices only go onto the same color. Give every color its own jar.',
-    extras: ['❓ Mystery layers stay hidden until they reach the top', '↩️ 3 undos', '🫙 One extra empty jar', 'One more spice'],
+    undo: true,
+    extras: ['❓ Mystery layers stay hidden until they reach the top', '🫙 One extra empty jar', 'One more spice'],
     create(level, plus) {
       const jars = makeJars((plus ? [4, 6, 8] : [3, 5, 7])[lvl(level)]);
-      return { jars, sel: -1, moves: 0, undos: 3, extra: 1, seen: jars.map(j => j.map((_, k) => k === j.length - 1 ? 1 : 0)) };
+      return { jars, sel: -1, moves: 0, extra: 1, seen: jars.map(j => j.map((_, k) => k === j.length - 1 ? 1 : 0)) };
     },
     view(s, over) {
       const marks = ['●', '▲', '■', '★', '♦', '♥', '✚', '☾'], cols = Math.min(5, Math.ceil(s.jars.length / 2));
@@ -228,21 +233,21 @@ Object.assign(GAMES, {
         const hidden = s.plus && !over && !(s.seen[a] && s.seen[a][k]) && k < j.length - 1;
         return hidden ? '<i class="hide">?</i>' : `<i style="background:${[...PAINT, '#c98a5e', '#f7a8d0'][j[k]]}">${marks[j[k]]}</i>`;
       }).join('')]);
-      return { cols, ratio: cols / 4, cells, pad: s.plus ? btn('undo', '↩️ Undo', s.undos) + btn('jar', '🫙 Extra jar', s.extra) : '', status: `${s.moves} pour${s.moves === 1 ? '' : 's'}` };
+      return { cols, ratio: cols / 4, cells, pad: btn('undo', '↩️ Undo') + (s.plus ? btn('jar', '🫙 Extra jar', s.extra) : ''), status: `${s.moves} pour${s.moves === 1 ? '' : 's'}${!over && jarsStuck(s.jars) ? ' · no pour left, undo' : ''}` };
     },
     tap(s, i) {
       if (s.sel < 0) { if (s.jars[i].length) s.sel = i; return ''; }
       const a = s.sel; s.sel = -1;
       if (!jarCanPour(s.jars, a, i)) { if (a !== i && s.jars[i].length) s.sel = i; return ''; }
-      if (s.plus) remember(s, ['jars', 'seen']);
+      remember(s, ['jars', 'seen']);
       jarPour(s.jars, a, i); s.moves++;
       // whatever is now on top has been seen, and so has what was just poured
       s.jars.forEach((j, n) => { const seen = s.seen[n] || (s.seen[n] = []); seen.length = j.length; if (j.length) seen[j.length - 1] = 1; });
       if (jarsDone(s.jars)) return 'win';
-      return jarsStuck(s.jars) && !(s.plus && (s.undos || s.extra)) ? 'lose' : '';
+      return ''; // stuck is not the end: Undo is always there
     },
     act(s, name) {
-      if (name === 'undo' && s.undos && undo(s, ['jars', 'seen'])) { s.undos--; s.sel = -1; }
+      if (name === 'undo' && undo(s, ['jars', 'seen'])) s.sel = -1;
       if (name === 'jar' && s.extra) { s.extra--; s.jars.push([]); s.seen.push([]); }
       return '';
     },

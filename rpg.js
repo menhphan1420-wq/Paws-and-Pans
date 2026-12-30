@@ -27,6 +27,7 @@ const RPG_EVENT = { blood: '🩸 Blood Moon: more drops', blue: '💫 Blue Moon:
 function rpgSave() { if (!rpg) return; save.rpg = rpg.h; persist(); }
 
 function openRpg() {
+  chunkKey = ''; hudKey = ''; darkKey = ''; sprites.clear(); // gear may have changed since last time
   if (!rpgWorld) rpgWorld = makeWorld(7);
   const h = readyHeroRpg(save.rpg);
   const things = rpgWorld.things.map(t => ({ ...t, x: t.x + 0.5, y: t.y + 0.5, homeX: t.x + 0.5, homeY: t.y + 0.5, deadUntil: 0, stunUntil: 0, vx: 0, vy: 0, turn: 0 }));
@@ -139,13 +140,7 @@ function rpgTile(x, y, sx, sy, S, ms) {
     if (t === T.door) stroke([[sx + S * 0.5, sy + S * 0.18], [sx + S * 0.42, sy + S * 0.42], [sx + S * 0.56, sy + S * 0.6], [sx + S * 0.48, sy + S * 0.88]], '#1d143899', 1.5);
     return;
   }
-  if (t === T.water) {
-    const lava = reg.water === 'lava';
-    box(sx, sy, S + 1, S + 1, 0, lava ? '#e8603c' : '#3f8fd0', 0);
-    const w = Math.sin(ms / 500 + x + y) * S * 0.08;
-    stroke([[sx + S * 0.2, sy + S * 0.4 + w], [sx + S * 0.45, sy + S * 0.33 + w], [sx + S * 0.7, sy + S * 0.4 + w]], lava ? '#ffd24a' : '#bfe9ff', 2.5);
-    return;
-  }
+  if (t === T.water) { box(sx, sy, S + 1, S + 1, 0, reg.water === 'lava' ? '#e8603c' : '#3f8fd0', 0); return; }
   box(sx, sy, S + 1, S + 1, 0, t === T.door || t === T.hidden ? '#8a7560' : t === T.path ? '#d9bc8a' : reg.pal[0], 0);
   if (t === T.path) { if (n % 3 === 0) circle(sx + (n % 29) / 29 * S, sy + (n % 31) / 31 * S, 2, '#b8975f'); }
   else if (n % 4 === 0) circle(sx + (n % 23) / 23 * S * 0.8 + S * 0.1, sy + (n % 19) / 19 * S * 0.8 + S * 0.1, S * 0.05, reg.pal[1]);
@@ -153,6 +148,22 @@ function rpgTile(x, y, sx, sy, S, ms) {
     const gate = rpgWorld.gates.find(q => q.tiles.some(([a, b]) => a === x && b === y));
     if (h.lvl < gate.level) { box(sx + 2, sy + 2, S - 4, S - 4, 6, '#6b5a48', 2.5); for (const d of [0.3, 0.5, 0.7]) stroke([[sx + S * d, sy + 4], [sx + S * d, sy + S - 4]], '#d9a94a', 4); }
   }
+}
+// the ground is painted in blocks of 4 by 4 tiles and kept until something about it changes
+const CHUNK = 4, chunks = new Map(); // small blocks, so building one is never felt
+let chunkKey = '';
+function rpgChunk(cx, cy, S, dpr) {
+  const at = cx + ',' + cy;
+  let c = chunks.get(at);
+  if (c) { chunks.delete(at); chunks.set(at, c); return c; }
+  c = document.createElement('canvas'); c.width = c.height = Math.round(CHUNK * S * dpr);
+  const was = g; g = c.getContext('2d', { alpha: false }); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // one tile of margin, so shapes that hang over an edge are whole
+  for (let y = cy * CHUNK - 1; y <= (cy + 1) * CHUNK; y++) for (let x = cx * CHUNK - 1; x <= (cx + 1) * CHUNK; x++)
+    if (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H) rpgTile(x, y, (x - cx * CHUNK) * S, (y - cy * CHUNK) * S, S, 0);
+  g = was; chunks.set(at, c);
+  if (chunks.size > 90) chunks.delete(chunks.keys().next().value);
+  return c;
 }
 function rpgPerson(sx, sy, S, col, ms, night) {
   const k = S / 62, bob = calm ? 0 : Math.sin(ms / 400 + sx) * 1.5;
@@ -167,61 +178,16 @@ function rpgChestArt(sx, sy, S, open, hidden) {
   box(x, y, w, S * 0.46, 5, hidden ? '#8a5ab8' : '#a8673a', 2.5);
   if (open) box(x, y - S * 0.26, w, S * 0.16, 5, hidden ? '#6b4594' : '#86502c', 2.5); else { box(x - 2, y - S * 0.14, w + 4, S * 0.22, 7, hidden ? '#b98ae0' : '#c98a4a', 2.5); box(sx - 4, y - 2, 8, 11, 2, '#ffd24a', 2); }
 }
-function rpgDraw(ms) {
-  const cvs = rpgMap(), dpr = devicePixelRatio || 1, W = cvs.clientWidth, H = cvs.clientHeight;
-  if (!W) return;
-  if (cvs.width !== Math.round(W * dpr)) cvs.width = Math.round(W * dpr);
-  if (cvs.height !== Math.round(H * dpr)) cvs.height = Math.round(H * dpr);
-  g = cvs.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const h = rpg.h, S = Math.round(Math.max(34, Math.min(56, Math.min(W, H) / 10.5))), t = ms / 1000;
-  const cam = (p, size, view) => Math.max(0, Math.min(size * S - view, p * S - view / 2));
-  const cx = cam(h.x, WORLD_W, W), cy = cam(h.y, WORLD_H, H), X = x => x * S - cx, Y = y => y * S - cy;
-  const here = rpgRoomAt(Math.floor(h.x), Math.floor(h.y)), tile = rpgWorld.tiles[Math.floor(h.y) * WORLD_W + Math.floor(h.x)];
-  rpg.inRoom = here && (tile === T.hidden || tile === T.door) ? here.id : '';
-  g.fillStyle = '#1d1438'; g.fillRect(0, 0, W, H);
-  for (let y = Math.max(0, Math.floor(cy / S)); y < Math.min(WORLD_H, Math.ceil((cy + H) / S)); y++)
-    for (let x = Math.max(0, Math.floor(cx / S)); x < Math.min(WORLD_W, Math.ceil((cx + W) / S)); x++) rpgTile(x, y, Math.floor(X(x)), Math.floor(Y(y)), S, ms);
-  for (const gate of rpgWorld.gates) if (h.lvl < gate.level) text('🔒 Lv ' + gate.level, X(gate.x + 0.5), Y(gate.y) - 4, 15, '#ffd24a');
-  const night = rpgNight();
-  const list = rpg.things.filter(o => (!o.room || h.secrets[o.room]) && X(o.x) > -S * 3 && X(o.x) < W + S * 3 && Y(o.y) > -S * 2 && Y(o.y) < H + S * 4).map(o => ({ y: o.y, o }));
-  list.push({ y: h.y, me: true });
-  list.sort((a, b) => a.y - b.y);
-  for (const e of list) {
-    if (e.me) {
-      g.save(); g.translate(X(h.x), Y(h.y) + S * 0.3); g.scale(rpg.face, 1);
-      if (rpg.dash) { g.globalAlpha = 0.3; chef(-rpg.dx * rpg.face * S * 0.6, -rpg.dy * S * 0.6, S / 82, { swing: 0.3 }); g.globalAlpha = 1; }
-      chef(0, 0, S / 82, { bob: calm ? 0 : Math.abs(Math.sin(rpg.step * 9)) * 0.6, kind: 'knife' });
-      g.restore();
-      continue;
-    }
-    const o = e.o, sx = X(o.x), sy = Y(o.y);
-    if (o.type === 'chest') rpgChestArt(sx, sy, S, h.chests[o.id], o.hidden);
-    else if (o.type === 'npc') {
-      if (o.id === 'black' && !night) continue;
-      const npc = R_NPCS.find(n => n.id === o.id);
-      rpgPerson(sx, sy, S, npc.col, ms, o.id === 'black');
-      text(npc.name, sx, sy - S * 1.15, 11, '#fff4dc');
-      if (npc.role === 'quest') { const st = h.quests[npc.quest], q = quest(npc.quest); if (!st) text('!', sx, sy - S * 1.4, 24, '#ffd24a'); else if (!st.done && questCount(h, q) >= q.need) text('?', sx, sy - S * 1.4, 24, '#9dffc4'); }
-    } else if (o.type === 'statue') {
-      const c = classInfo(o.id);
-      oval(sx, sy + S * 0.3, S * 0.4, S * 0.12, '#0004', 0); box(sx - S * 0.33, sy, S * 0.66, S * 0.32, 4, '#8d8aa0', 2.5); box(sx - S * 0.2, sy - S * 0.6, S * 0.4, S * 0.62, S * 0.2, '#b9b6c8', 2.5);
-      g.globalAlpha = h.classes[o.id] ? 0.5 : 1; text(c.icon, sx, sy - S * 0.62, S * 0.42, '#fff'); g.globalAlpha = 1;
-    } else if (o.deadUntil <= t) {
-      const f = foeInfo(o.id), boss = o.type === 'boss';
-      monster(sx, sy + S * 0.3, { ...f, ing: f.shape, boss }, boss ? S / 58 : S / 100, { bob: calm ? 0 : Math.abs(Math.sin(t * 3 + o.homeX)) * 0.6 });
-      if (boss) text('👑 ' + f.name, sx, sy - S * (f.secret ? 1.7 : 1.9), 12, h.bosses[o.id] ? '#c9b8e8' : '#ffd24a');
-      else if (o.stunUntil > t) text('💤', sx, sy - S, 14);
-    }
-  }
-  for (const st of rpg.stars) text('💫', X(st.x), Y(st.y) + Math.sin(t * 5 + st.x) * 3, S * 0.5);
-  const event = rpgEvent();
-  if (night) {
-    const dark = g.createRadialGradient(X(h.x), Y(h.y), S * 2, X(h.x), Y(h.y), Math.max(W, H) * 0.65);
-    dark.addColorStop(0, '#0b082000'); dark.addColorStop(1, event === 'blood' ? '#3a0612c4' : event === 'blue' ? '#06164ac4' : event === 'harvest' ? '#3a2606b0' : '#0b0820b8');
-    g.fillStyle = dark; g.fillRect(0, 0, W, H);
-  }
-  // health, level, gold and where you are
-  const s = heroStats(h), reg = R_REGIONS[Math.max(0, rpg.land)];
+// the health box and the night are their own layers, so neither is rebuilt with every step
+let hudKey = '', darkKey = '';
+function rpgHud(night, event) {
+  const h = rpg.h, s = heroStats(h), reg = R_REGIONS[Math.max(0, rpg.land)], el = $('rhud'), ratio = menuPixels() / UI;
+  const key = [h.lvl, h.gold, Math.ceil(h.hp), s.hp, h.xp, night, reg.id, event, UI, ratio].join();
+  if (key === hudKey) return;
+  hudKey = key;
+  const w = 290 * UI, hh = 124 * UI;
+  el.width = Math.round(w * ratio); el.height = Math.round(hh * ratio); el.style.width = w + 'px'; el.style.height = hh + 'px';
+  g = el.getContext('2d'); g.setTransform(ratio * UI, 0, 0, ratio * UI, 0, 0);
   box(8, 8, 190, 66, 12, '#1d1438dd', 2.5);
   text(`Lv ${h.lvl} · 🪙 ${h.gold}`, 18, 28, 15, '#ffd879', 'left');
   box(18, 36, 170, 12, 6, '#000', 0); box(18, 36, Math.max(10, 170 * h.hp / s.hp), 12, 6, '#5fd6a4', 0);
@@ -229,9 +195,106 @@ function rpgDraw(ms) {
   box(18, 55, 170, 8, 4, '#000', 0); box(18, 55, Math.max(8, 170 * h.xp / xpNeed(h.lvl)), 8, 4, '#63c5ff', 0);
   text(`${night ? '🌙' : '☀️'} ${reg.name}`, 12, 94, 14, '#fff', 'left');
   if (event) text(RPG_EVENT[event], 12, 114, 13, '#ffd24a', 'left');
+}
+function rpgDark(night, event, hx, hy, S, W, H) {
+  const el = $('rdark');
+  if (el.hidden !== !night) el.hidden = !night;
+  if (!night) return;
+  const key = [event, S, W, H].join();
+  if (key !== darkKey) {
+    darkKey = key;
+    const col = event === 'blood' ? '#3a0612c4' : event === 'blue' ? '#06164ac4' : event === 'harvest' ? '#3a2606b0' : '#0b0820b8';
+    el.style.background = `radial-gradient(circle closest-side, #0b082000 ${S * 2}px, ${col} ${Math.round(Math.max(W, H) * 0.65)}px)`;
+  }
+  const half = el.offsetWidth / 2;
+  el.style.transform = `translate3d(${Math.round(hx - half)}px, ${Math.round(hy - half)}px, 0)`;
+}
+// every visible water ripple in one path per colour
+function rpgWaves(x0, x1, y0, y1, S, ms, X, Y) {
+  for (const lava of [false, true]) {
+    g.beginPath();
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (rpgWorld.tiles[y * WORLD_W + x] !== T.water || (R_REGIONS[Math.max(0, regionAt(x, y))].water === 'lava') !== lava) continue;
+      const sx = X(x), sy = Y(y), w = Math.sin(ms / 500 + x + y) * S * 0.08;
+      g.moveTo(sx + S * 0.2, sy + S * 0.4 + w); g.lineTo(sx + S * 0.45, sy + S * 0.33 + w); g.lineTo(sx + S * 0.7, sy + S * 0.4 + w);
+    }
+    g.strokeStyle = lava ? '#ffd24a' : '#bfe9ff'; g.lineWidth = 2.5; g.lineCap = 'round'; g.stroke();
+  }
+}
+function rpgDraw(ms) {
+  const cvs = rpgMap(), dpr = pixels(), W = cvs.clientWidth, H = cvs.clientHeight;
+  if (!W) return;
+  const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+  if (cvs.width !== pw) cvs.width = pw;
+  if (cvs.height !== ph) cvs.height = ph;
+  g = cvs.getContext('2d', { alpha: false }); g.setTransform(1, 0, 0, 1, 0, 0);
+  // a tile is a whole number of canvas pixels, so the ground is copied without any resampling
+  const h = rpg.h, S = Math.round(Math.max(34, Math.min(120, Math.min(W, H) / 9)) * dpr) / dpr, t = ms / 1000;
+  watchPace(ms);
+  const cam = (p, size, view) => Math.round(Math.max(0, Math.min(size * S - view, p * S - view / 2)) * dpr);
+  const px = cam(h.x, WORLD_W, W), py = cam(h.y, WORLD_H, H), cx = px / dpr, cy = py / dpr, X = x => x * S - cx, Y = y => y * S - cy;
+  const here = rpgRoomAt(Math.floor(h.x), Math.floor(h.y)), tile = rpgWorld.tiles[Math.floor(h.y) * WORLD_W + Math.floor(h.x)];
+  rpg.inRoom = here && (tile === T.hidden || tile === T.door) ? here.id : '';
+  g.fillStyle = '#1d1438'; g.fillRect(0, 0, pw, ph);
+  // repaint the ground only when a gate opens, a secret shows, or the size changes
+  const key = [S, dpr, h.lvl, rpg.inRoom, Object.keys(h.secrets).length].join();
+  if (key !== chunkKey) { chunkKey = key; chunks.clear(); }
+  const side = CHUNK * S, sidePx = Math.round(side * dpr), lastX = Math.ceil(WORLD_W / CHUNK), lastY = Math.ceil(WORLD_H / CHUNK);
+  const gx0 = Math.floor(cx / side), gy0 = Math.floor(cy / side), gx1 = Math.min(lastX, Math.ceil((cx + W) / side)), gy1 = Math.min(lastY, Math.ceil((cy + H) / side));
+  for (let y = gy0; y < gy1; y++) for (let x = gx0; x < gx1; x++) g.drawImage(rpgChunk(x, y, S, dpr), x * sidePx - px, y * sidePx - py);
+  // paint one block just off screen ahead of time, so walking into it costs nothing
+  ahead: for (let y = Math.max(0, gy0 - 1); y < Math.min(lastY, gy1 + 1); y++) for (let x = Math.max(0, gx0 - 1); x < Math.min(lastX, gx1 + 1); x++)
+    if (!chunks.has(x + ',' + y)) { rpgChunk(x, y, S, dpr); break ahead; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  rpgWaves(Math.max(0, Math.floor(cx / S)), Math.min(WORLD_W, Math.ceil((cx + W) / S)), Math.max(0, Math.floor(cy / S)), Math.min(WORLD_H, Math.ceil((cy + H) / S)), S, ms, X, Y);
+  for (const gate of rpgWorld.gates) if (h.lvl < gate.level) label('🔒 Lv ' + gate.level, X(gate.x + 0.5), Y(gate.y) - 4, 15, '#ffd24a');
+  const night = rpgNight(), bobs = calm ? 0 : 1;
+  const list = rpg.things.filter(o => (!o.room || h.secrets[o.room]) && X(o.x) > -S * 3 && X(o.x) < W + S * 3 && Y(o.y) > -S * 2 && Y(o.y) < H + S * 4).map(o => ({ y: o.y, o }));
+  list.push({ y: h.y, me: true });
+  list.sort((a, b) => a.y - b.y);
+  // each character is painted once and then copied; walking and breathing just move the copy
+  const hero = () => sprite('hero|' + S, S * 2.4, S * 2.4, S * 1.2, S * 1.9, dpr, () => chef(0, 0, S / 82, { kind: 'knife' }));
+  for (const e of list) {
+    if (e.me) {
+      const hop = bobs * Math.abs(Math.sin(rpg.step * 9)) * S * 0.06;
+      g.save(); g.translate(X(h.x), Y(h.y) + S * 0.3); g.scale(rpg.face, 1);
+      if (rpg.dash) { g.globalAlpha = 0.3; stamp(hero(), -rpg.dx * rpg.face * S * 0.6, -rpg.dy * S * 0.6); g.globalAlpha = 1; }
+      stamp(hero(), 0, -hop);
+      g.restore();
+      continue;
+    }
+    const o = e.o, sx = X(o.x), sy = Y(o.y);
+    if (o.type === 'chest') {
+      const open = !!h.chests[o.id];
+      stamp(sprite(`chest|${S}|${open}|${!!o.hidden}`, S * 1.4, S * 1.4, S * 0.7, S * 0.9, dpr, () => rpgChestArt(0, 0, S, open, o.hidden)), sx, sy);
+    } else if (o.type === 'npc') {
+      if (o.id === 'black' && !night) continue;
+      const npc = R_NPCS.find(n => n.id === o.id);
+      stamp(sprite(`npc|${o.id}|${S}`, S * 1.4, S * 2, S * 0.7, S * 1.5, dpr, () => rpgPerson(0, 0, S, npc.col, 0, o.id === 'black')), sx, sy + bobs * Math.sin(ms / 400 + o.homeX) * S * 0.025);
+      label(npc.name, sx, sy - S * 1.15, Math.round(Math.max(11, S * 0.24)), '#fff4dc');
+      if (npc.role === 'quest') { const st = h.quests[npc.quest], q = quest(npc.quest); if (!st) label('!', sx, sy - S * 1.4, 24, '#ffd24a'); else if (!st.done && questCount(h, q) >= q.need) label('?', sx, sy - S * 1.4, 24, '#9dffc4'); }
+    } else if (o.type === 'statue') {
+      const c = classInfo(o.id), dim = !!h.classes[o.id];
+      stamp(sprite(`statue|${o.id}|${S}|${dim}`, S * 1.2, S * 1.6, S * 0.6, S * 1.1, dpr, () => {
+        oval(0, S * 0.3, S * 0.4, S * 0.12, '#0004', 0); box(-S * 0.33, 0, S * 0.66, S * 0.32, 4, '#8d8aa0', 2.5); box(-S * 0.2, -S * 0.6, S * 0.4, S * 0.62, S * 0.2, '#b9b6c8', 2.5);
+        g.globalAlpha = dim ? 0.5 : 1; text(c.icon, 0, -S * 0.62, S * 0.42, '#fff'); g.globalAlpha = 1;
+      }), sx, sy);
+    } else if (o.deadUntil <= t) {
+      const f = foeInfo(o.id), boss = o.type === 'boss', size = boss ? S / 58 : S / 100;
+      const art = sprite(`foe|${o.id}|${boss}|${S}`, size * 190, size * 200, size * 95, size * 165, dpr, () => monster(0, 0, { ...f, ing: f.shape, boss }, size, {}));
+      const squash = bobs * Math.abs(Math.sin(t * 3 + o.homeX)) * 0.04;
+      g.drawImage(art.c, sx - art.ax, sy + S * 0.3 - art.ay * (1 + squash), art.w, art.h * (1 + squash));
+      if (boss) label('👑 ' + f.name, sx, sy - S * (f.secret ? 1.7 : 1.9), Math.round(Math.max(12, S * 0.26)), h.bosses[o.id] ? '#c9b8e8' : '#ffd24a');
+      else if (o.stunUntil > t) label('💤', sx, sy - S, 14);
+    }
+  }
+  for (const st of rpg.stars) label('💫', X(st.x), Y(st.y) + Math.sin(t * 5 + st.x) * 3, Math.round(S * 0.5));
+  const event = rpgEvent(), reg = R_REGIONS[Math.max(0, rpg.land)];
+  rpgDark(night, event, X(h.x), Y(h.y), S, W, H);
   const age = ms - rpg.banner;
-  if (age < 2600) { g.globalAlpha = Math.min(1, (2600 - age) / 600); text(reg.name, W / 2, H * 0.22, 30, '#ffd879'); text(reg.id === 'town' ? 'Safe ground' : 'Level ' + reg.level + ' and up', W / 2, H * 0.22 + 24, 14); g.globalAlpha = 1; }
+  if (age < 2600) { g.globalAlpha = Math.min(1, (2600 - age) / 600); label(reg.name, W / 2, H * 0.22, Math.round(30 * UI), '#ffd879'); label(reg.id === 'town' ? 'Safe ground' : 'Level ' + reg.level + ' and up', W / 2, H * 0.22 + 24 * UI, Math.round(14 * UI)); g.globalAlpha = 1; }
   if (rpg.stick) { g.globalAlpha = 0.45; circle(rpg.stick.sx, rpg.stick.sy, 44, '#fff4dc', 3); const a = rpg.stick.x - rpg.stick.sx, b = rpg.stick.y - rpg.stick.sy, d = Math.max(1, Math.hypot(a, b) / 40); circle(rpg.stick.sx + a / d, rpg.stick.sy + b / d, 20, '#ff6f7d', 3); g.globalAlpha = 1; }
+  rpgHud(night, event);
   g = screen;
 }
 
@@ -242,7 +305,7 @@ function rpgNextSong() {
   if (rpgSong) return rpgSong;
   return (rpgSong = (async () => {
     for (let tries = 0; tries < 4; tries++) {
-      const rec = tries < 3 ? songs[Math.floor(Math.random() * songs.length)] : STORY_SONGS[0];
+      const rec = tries < 3 ? anySong() : STORY_SONGS[0];
       try { const out = await prepare(rec); return { rec, buf: out.buf, info: applyInfo(out.a, rec) }; } catch (e) { }
     }
     rpgSong = null; return null;

@@ -64,4 +64,40 @@ function chainStep(event, owned) {
   }
   return found;
 }
-if (typeof module !== 'undefined') module.exports = { ARTIFACTS, chainStep };
+// ---- the clear version of a riddle: the chain written out as plain steps ----
+const HERO_NAMES = { moon: 'the moon', chef: 'your chef', pepper: 'the carrot', mush: 'the mushroom', egg: 'the egg', fish: 'the fish' };
+const STEP_WORDS = {
+  'ui:title': 'Tap the “Paws & Pans” title', 'ui:shuffle': 'Press 🔀 on the music player', 'ui:repeat': 'Press 🔁 on the music player',
+  'skip:next': 'Press ⏭ on the music player', 'skip:prev': 'Press ⏮ on the music player',
+  'play:pause': 'Pause during a fight or a meal', 'play:resume': 'Resume',
+  'deed:game': 'Win any minigame', 'deed:cook': 'Finish cooking a dish', 'deed:fight': 'Win a fight',
+  'ask:how': 'Talk to a friend: “How are you?”', 'ask:food': 'Ask: “What do you love to eat?”', 'ask:you': 'Ask: “Tell me about yourself”',
+  'tab:book': 'Kitchen: open the Cookbook tab', 'tab:menu': 'Kitchen: open the Friends tab', 'tab:goals': 'Kitchen: open the Goals tab',
+  'stab:hat': 'Shop: open the Hats tab', 'stab:face': 'Shop: open the Face tab', 'stab:neck': 'Shop: open the Neck tab', 'stab:apron': 'Shop: open the Aprons tab',
+  'equip:off': 'Inventory: take off something you are wearing', 'inv:open': 'Open the Inventory',
+  'load:1': 'Inventory: pick loadout 1', 'load:2': 'Inventory: pick loadout 2', 'load:3': 'Inventory: pick loadout 3',
+};
+function stepText(event, names) {
+  if (STEP_WORDS[event]) return STEP_WORDS[event];
+  const [kind, id] = event.split(':');
+  if (kind === 'hero') return `Home screen picture: tap ${HERO_NAMES[id]}`;
+  if (kind === 'level') return `Home screen: choose ${id[0].toUpperCase() + id.slice(1)}`;
+  if (kind === 'cook') return `Cook ${names.dish(id)}`;
+  if (kind === 'for') return `Serve any dish to ${names.cat(id)}`;
+  if (kind === 'talk') return `Press 💬 Talk under ${names.cat(id)}`;
+  if (kind === 'won') return `Win ${names.game(id)}`;
+  return event;
+}
+// numbered steps, with back-to-back repeats folded together
+function clearSteps(a, names) {
+  const c = a.chain, out = [];
+  for (let size = 2; size <= c.length / 2; size++) // the same few actions over and over
+    if (c.length % size === 0 && new Set(c.slice(0, size)).size > 1 && c.every((e, i) => e === c[i % size]))
+      return [...c.slice(0, size).map(e => stepText(e, names)), `Do those ${size} steps ${c.length / size} times in all`];
+  for (let i = 0, n; i < c.length; i += n) {
+    for (n = 1; c[i + n] === c[i]; n++);
+    out.push(stepText(c[i], names) + (n > 1 ? ` ×${n}` : ''));
+  }
+  return out;
+}
+if (typeof module !== 'undefined') module.exports = { ARTIFACTS, chainStep, clearSteps };
