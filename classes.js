@@ -187,6 +187,14 @@ function encorePart(chart, duration, rng = Math.random, last = -1) {
   const start = pool[Math.floor(rng() * pool.length)], from = Math.max(0, start - ENCORE.lead);
   return { start, from, dur: Math.min(duration - from, start + ENCORE.length + 0.5 - from), notes: inside(start).map(n => ({ ...n, state: 0 })) };
 }
+// ---- RPG battle songs: long, and longer every time the foe outlasts one. A boss gets half as long again. ----
+const LONG = { mob: { first: 80, grow: 1.2 }, boss: { first: 120, grow: 1.4 } };
+// round 0 is the first song. The music starts from its beginning and loops when a round outlasts it.
+function longPart(chart, duration, round = 0, boss = false) {
+  const kind = boss ? LONG.boss : LONG.mob, length = kind.first * kind.grow ** round, from = Math.max(0, chart[0].t - ENCORE.lead), end = from + length - 0.5, notes = [];
+  for (let at = 0; at < end; at += duration) for (const n of chart) if (at + n.t >= from && at + n.t + n.len <= end) notes.push({ ...n, t: at + n.t, state: 0 });
+  return { start: from, from, dur: length, loop: true, round, notes };
+}
 // ---- what one miss costs ----
 const MISS_ALL = 2;
 // Ordinary health takes a fixed amount per miss. Health so high that missing the whole song would cost
@@ -210,4 +218,4 @@ function pickBoss(rng = Math.random, last = '') {
 }
 // how much harder a miss hits while this boss stands. `left` = share of its health remaining.
 const bossHurt = (b, left) => BOSS.hurt * (b.hurt || 1) * (left < 0.5 ? b.rage || 1 : 1);
-if (typeof module !== 'undefined') module.exports = { BOSSES, pickBoss, bossHurt, missDamage, ENCORE, encorePart, MOB, BOSS, mobHp, mobBounty, bossHp, CLASSES, EVOLVE, POTIONS, makeKit, kitHit, kitMiss, kitKill, kitRevive, kitDrink, readyHero, buyClass, evolve, evolveNeeds };
+if (typeof module !== 'undefined') module.exports = { BOSSES, pickBoss, bossHurt, missDamage, ENCORE, encorePart, LONG, longPart, MOB, BOSS, mobHp, mobBounty, bossHp, CLASSES, EVOLVE, POTIONS, makeKit, kitHit, kitMiss, kitKill, kitRevive, kitDrink, readyHero, buyClass, evolve, evolveNeeds };

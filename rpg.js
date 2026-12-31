@@ -10,9 +10,7 @@ const rpgKey = k => rpg.h.keys[k] || RPG_KEYS[k][1];
 const rpgWalk = (x, y) => {
   if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return false;
   const t = rpgWorld.tiles[Math.floor(y) * WORLD_W + Math.floor(x)];
-  if (t === T.block || t === T.water) return false;
-  if (t === T.gate) { const gate = rpgWorld.gates.find(q => q.tiles.some(([a, b]) => a === Math.floor(x) && b === Math.floor(y))); return rpg.h.lvl >= gate.level; }
-  return true;
+  return t !== T.block && t !== T.water;
 };
 // moves a body of radius s, sliding along walls
 function rpgMove(o, dx, dy, s = 0.28) {
@@ -68,7 +66,7 @@ function rpgStep(dt, t) {
   if (len > 1) { dx /= len; dy /= len; }
   if (len) { rpg.dx = dx / Math.min(1, len); rpg.dy = dy / Math.min(1, len); if (dx) rpg.face = dx < 0 ? -1 : 1; rpg.step += dt; }
   rpg.rest = Math.max(0, rpg.rest - dt); rpg.dash = Math.max(0, rpg.dash - dt);
-  const speed = 4.6 * s.speed;
+  const speed = 4.6 * s.speed * (h.boon.speed > h.clock ? 1.5 : 1);
   if (rpg.dash) rpgMove(h, rpg.dx * speed * 3.1 * dt, rpg.dy * speed * 3.1 * dt); else rpgMove(h, dx * speed * dt, dy * speed * dt);
   h.hp = Math.min(s.hp, h.hp + s.hp * 0.008 * s.regen * dt);
   const land = regionAt(h.x, h.y);
@@ -89,30 +87,22 @@ function rpgStep(dt, t) {
     if (d > 16) continue;
     if (o.room && !h.secrets[o.room]) continue;
     if (o.type === 'chest') { if (d < 0.85 && !h.chests[o.id]) rpgChest(o); }
-    else if (o.type === 'npc' || o.type === 'statue') { if (o.id === 'black' && !night) continue; if (d < 1.4 && (!rpg.near || d < rpg.near.d)) rpg.near = { o, d }; }
-    else if (o.deadUntil <= t) {
-      const boss = o.type === 'boss';
-      if (!boss) {
-        o.turn -= dt;
-        const chase = d < 3.6 && o.stunUntil <= t && !rpg.grace;
-        if (chase) { o.vx = (h.x - o.x) / d * 1.7; o.vy = (h.y - o.y) / d * 1.7; }
-        else if (o.turn <= 0) {
-          o.turn = 1 + Math.random() * 2;
-          const back = Math.hypot(o.homeX - o.x, o.homeY - o.y) > 3, a = back ? Math.atan2(o.homeY - o.y, o.homeX - o.x) : Math.random() * 7, v = back || Math.random() < 0.6 ? 0.8 : 0;
-          o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v;
-        }
-        rpgMove(o, o.vx * dt, o.vy * dt);
-        d = Math.hypot(o.x - h.x, o.y - h.y);
-      }
-      if (d < (boss ? 1.5 : 0.85) && o.stunUntil <= t && !rpg.grace) { rpgFight(o); return; }
+    else if (o.type === 'tree') {
+      if (d < 0.95 && fruitRipe(h, o)) { const got = pickFruit(h, o); toast(`${got.fruit.icon} ${got.fruit.name}: ${got.note}`); rpgSave(); }
     }
+    else if (['npc', 'statue', 'boat', 'station', 'vault'].includes(o.type)) { if (o.id === 'black' && !night) continue; if (d < 1.4 && (!rpg.near || d < rpg.near.d)) rpg.near = { o, d }; }
+    else if (o.deadUntil <= t) { if (d < (o.type === 'boss' ? 2.2 : 1.6) && (!rpg.near || d < rpg.near.d)) rpg.near = { o, d }; }
   }
   const act = $('ract'); act.hidden = !rpg.near;
-  if (rpg.near) { const n = rpg.near.o; act.textContent = `${n.type === 'statue' ? '🗿 Look' : '💬 Talk'}${isPhone() ? '' : ' (' + keyName(rpgKey('act')) + ')'}`; }
+  if (rpg.near) { const n = rpg.near.o; act.textContent = `${n.type === 'mob' || n.type === 'boss' ? '⚔ Fight ' + foeInfo(n.id).name : n.type === 'statue' ? '🗿 Look' : n.type === 'boat' ? '⛵ Sail' : n.type === 'station' ? '🛠 Station' : n.type === 'vault' ? '🗄 Class Chest' : '💬 Talk'}${isPhone() ? '' : ' (' + keyName(rpgKey('act')) + ')'}`; }
   rpg.saved += dt; if (rpg.saved > 4) { rpg.saved = 0; rpgSave(); }
 }
 function rpgDash() { if (!rpg || rpg.open || rpg.fighting || rpg.rest) return; rpg.dash = 0.18; rpg.rest = 0.7 * heroStats(rpg.h).dash + 0.18; }
-function rpgUse() { if (rpg && !rpg.open && !rpg.fighting && rpg.near) rpgDialog(rpg.near.o.type, rpg.near.o.id); }
+function rpgUse() {
+  if (!rpg || rpg.open || rpg.fighting || !rpg.near) return;
+  const o = rpg.near.o;
+  if (o.type === 'mob' || o.type === 'boss') rpgFight(o); else rpgDialog(o.type, o.id);
+}
 const rpgLoot = drops => drops.map(([id, n]) => `${R_ITEMS[id].icon} ${R_ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`);
 function rpgChest(o) {
   const got = openChest(rpg.h, o);
@@ -144,10 +134,6 @@ function rpgTile(x, y, sx, sy, S, ms) {
   box(sx, sy, S + 1, S + 1, 0, t === T.door || t === T.hidden ? '#8a7560' : t === T.path ? '#d9bc8a' : reg.pal[0], 0);
   if (t === T.path) { if (n % 3 === 0) circle(sx + (n % 29) / 29 * S, sy + (n % 31) / 31 * S, 2, '#b8975f'); }
   else if (n % 4 === 0) circle(sx + (n % 23) / 23 * S * 0.8 + S * 0.1, sy + (n % 19) / 19 * S * 0.8 + S * 0.1, S * 0.05, reg.pal[1]);
-  if (t === T.gate) {
-    const gate = rpgWorld.gates.find(q => q.tiles.some(([a, b]) => a === x && b === y));
-    if (h.lvl < gate.level) { box(sx + 2, sy + 2, S - 4, S - 4, 6, '#6b5a48', 2.5); for (const d of [0.3, 0.5, 0.7]) stroke([[sx + S * d, sy + 4], [sx + S * d, sy + S - 4]], '#d9a94a', 4); }
-  }
 }
 // the ground is painted in blocks of 4 by 4 tiles and kept until something about it changes
 const CHUNK = 4, chunks = new Map(); // small blocks, so building one is never felt
@@ -178,6 +164,28 @@ function rpgChestArt(sx, sy, S, open, hidden) {
   box(x, y, w, S * 0.46, 5, hidden ? '#8a5ab8' : '#a8673a', 2.5);
   if (open) box(x, y - S * 0.26, w, S * 0.16, 5, hidden ? '#6b4594' : '#86502c', 2.5); else { box(x - 2, y - S * 0.14, w + 4, S * 0.22, 7, hidden ? '#b98ae0' : '#c98a4a', 2.5); box(sx - 4, y - 2, 8, 11, 2, '#ffd24a', 2); }
 }
+function rpgTreeArt(sx, sy, S, icon, ripe) {
+  oval(sx, sy + S * 0.32, S * 0.5, S * 0.13, '#0004', 0);
+  box(sx - S * 0.11, sy - S * 0.45, S * 0.22, S * 0.78, S * 0.08, '#8a5a3a', 2.5);
+  for (const [x, y, r] of [[-0.36, -0.62, 0.38], [0.36, -0.62, 0.38], [0, -0.95, 0.46]]) circle(sx + x * S, sy + y * S, r * S, ripe ? '#4fae5c' : '#6f8f68', 2.5);
+  if (ripe) for (const [x, y] of [[-0.38, -0.6], [0.36, -0.55], [0.02, -1.02]]) text(icon, sx + x * S, sy + y * S + S * 0.12, S * 0.34, '#fff', 'center', false);
+}
+function rpgBoatArt(sx, sy, S) {
+  oval(sx, sy + S * 0.3, S * 0.95, S * 0.24, '#3f8fd0', 2);
+  poly([[sx - S * 0.7, sy], [sx + S * 0.7, sy], [sx + S * 0.45, sy + S * 0.34], [sx - S * 0.45, sy + S * 0.34]], '#a8673a');
+  stroke([[sx, sy], [sx, sy - S * 0.95]], '#5a3a28', 4);
+  poly([[sx + 3, sy - S * 0.92], [sx + S * 0.55, sy - S * 0.2], [sx + 3, sy - S * 0.2]], '#fff4dc');
+  poly([[sx - 3, sy - S * 0.95], [sx - S * 0.3, sy - S * 0.83], [sx - 3, sy - S * 0.71]], '#ff6f7d');
+}
+// steps off the boat at the crossroads of an earlier land
+function rpgSail(id) {
+  const i = regionIndex(id), from = regionIndex(rpg.who);
+  if (i < 0 || i >= from) return;
+  const [ox, oy] = regionOrigin(i), h = rpg.h;
+  h.x = ox + RW / 2 + 0.5; h.y = oy + RH / 2 + 0.5; rpg.grace = 3; rpg.land = -1; rpg.dash = 0;
+  rpgClose(); toast(`⛵ You sailed to ${R_REGIONS[i].name}.`);
+}
+
 // the health box and the night are their own layers, so neither is rebuilt with every step
 let hudKey = '', darkKey = '';
 function rpgHud(night, event) {
@@ -236,8 +244,8 @@ function rpgDraw(ms) {
   const here = rpgRoomAt(Math.floor(h.x), Math.floor(h.y)), tile = rpgWorld.tiles[Math.floor(h.y) * WORLD_W + Math.floor(h.x)];
   rpg.inRoom = here && (tile === T.hidden || tile === T.door) ? here.id : '';
   g.fillStyle = '#1d1438'; g.fillRect(0, 0, pw, ph);
-  // repaint the ground only when a gate opens, a secret shows, or the size changes
-  const key = [S, dpr, h.lvl, rpg.inRoom, Object.keys(h.secrets).length].join();
+  // repaint the ground only when a secret shows or the size changes
+  const key = [S, dpr, rpg.inRoom, Object.keys(h.secrets).length].join();
   if (key !== chunkKey) { chunkKey = key; chunks.clear(); }
   const side = CHUNK * S, sidePx = Math.round(side * dpr), lastX = Math.ceil(WORLD_W / CHUNK), lastY = Math.ceil(WORLD_H / CHUNK);
   const gx0 = Math.floor(cx / side), gy0 = Math.floor(cy / side), gx1 = Math.min(lastX, Math.ceil((cx + W) / side)), gy1 = Math.min(lastY, Math.ceil((cy + H) / side));
@@ -247,7 +255,12 @@ function rpgDraw(ms) {
     if (!chunks.has(x + ',' + y)) { rpgChunk(x, y, S, dpr); break ahead; }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   rpgWaves(Math.max(0, Math.floor(cx / S)), Math.min(WORLD_W, Math.ceil((cx + W) / S)), Math.max(0, Math.floor(cy / S)), Math.min(WORLD_H, Math.ceil((cy + H) / S)), S, ms, X, Y);
-  for (const gate of rpgWorld.gates) if (h.lvl < gate.level) label('🔒 Lv ' + gate.level, X(gate.x + 0.5), Y(gate.y) - 4, 15, '#ffd24a');
+  // signs on the roads out of this land; red where the monsters are far above you
+  for (const road of rpgWorld.roads) {
+    if (road.a !== rpg.land && road.b !== rpg.land) continue;
+    const to = R_REGIONS[road.a === rpg.land ? road.b : road.a];
+    label(`${to.name} · Lv ${to.level}`, X(road.x + 0.5), Y(road.y) - S * 0.9, Math.round(Math.max(11, S * 0.24)), to.level > h.lvl + 5 ? '#ff8a8a' : '#fff4dc');
+  }
   const night = rpgNight(), bobs = calm ? 0 : 1;
   const list = rpg.things.filter(o => (!o.room || h.secrets[o.room]) && X(o.x) > -S * 3 && X(o.x) < W + S * 3 && Y(o.y) > -S * 2 && Y(o.y) < H + S * 4).map(o => ({ y: o.y, o }));
   list.push({ y: h.y, me: true });
@@ -273,8 +286,22 @@ function rpgDraw(ms) {
       stamp(sprite(`npc|${o.id}|${S}`, S * 1.4, S * 2, S * 0.7, S * 1.5, dpr, () => rpgPerson(0, 0, S, npc.col, 0, o.id === 'black')), sx, sy + bobs * Math.sin(ms / 400 + o.homeX) * S * 0.025);
       label(npc.name, sx, sy - S * 1.15, Math.round(Math.max(11, S * 0.24)), '#fff4dc');
       if (npc.role === 'quest') { const st = h.quests[npc.quest], q = quest(npc.quest); if (!st) label('!', sx, sy - S * 1.4, 24, '#ffd24a'); else if (!st.done && questCount(h, q) >= q.need) label('?', sx, sy - S * 1.4, 24, '#9dffc4'); }
+    } else if (o.type === 'boat') {
+      stamp(sprite(`boat|${S}`, S * 2.2, S * 1.9, S * 1.1, S * 1.25, dpr, () => rpgBoatArt(0, 0, S)), sx, sy + bobs * Math.sin(ms / 500 + o.homeX) * S * 0.04);
+      label('⛵ Ferry', sx, sy - S * 1.2, Math.round(Math.max(11, S * 0.24)), '#9fe0ff');
+    } else if (o.type === 'tree') {
+      const ripe = fruitRipe(h, o), fruit = R_FRUITS.find(f => f.id === o.fruit);
+      stamp(sprite(`tree|${o.fruit}|${ripe}|${S}`, S * 2, S * 2.2, S, S * 1.7, dpr, () => rpgTreeArt(0, 0, S, fruit.icon, ripe)), sx, sy);
+    } else if (o.type === 'station' || o.type === 'vault') {
+      const bench = o.type === 'station';
+      stamp(sprite(`safe|${o.type}|${S}`, S * 1.6, S * 1.5, S * 0.8, S * 1, dpr, () => {
+        oval(0, S * 0.34, S * 0.6, S * 0.14, '#0004', 0);
+        if (bench) { box(-S * 0.55, -S * 0.05, S * 1.1, S * 0.18, 4, '#d99a55', 2.5); box(-S * 0.45, S * 0.12, S * 0.14, S * 0.24, 2, '#a86f3a', 2); box(S * 0.31, S * 0.12, S * 0.14, S * 0.24, 2, '#a86f3a', 2); text('🛠️', 0, -S * 0.3, S * 0.5, '#fff'); }
+        else { box(-S * 0.5, -S * 0.35, S, S * 0.7, 6, '#7d5bc4', 2.5); box(-S * 0.5, -S * 0.12, S, S * 0.09, 2, '#ffd24a', 2); text('🎓', 0, -S * 0.5, S * 0.42, '#fff'); }
+      }), sx, sy);
+      label(bench ? 'Station' : 'Class Chest', sx, sy - S * 0.95, Math.round(Math.max(11, S * 0.22)), '#b8ffd9');
     } else if (o.type === 'statue') {
-      const c = classInfo(o.id), dim = !!h.classes[o.id];
+      const c = classInfo(o.id), dim = h.cls === o.id;
       stamp(sprite(`statue|${o.id}|${S}|${dim}`, S * 1.2, S * 1.6, S * 0.6, S * 1.1, dpr, () => {
         oval(0, S * 0.3, S * 0.4, S * 0.12, '#0004', 0); box(-S * 0.33, 0, S * 0.66, S * 0.32, 4, '#8d8aa0', 2.5); box(-S * 0.2, -S * 0.6, S * 0.4, S * 0.62, S * 0.2, '#b9b6c8', 2.5);
         g.globalAlpha = dim ? 0.5 : 1; text(c.icon, 0, -S * 0.62, S * 0.42, '#fff'); g.globalAlpha = 1;
@@ -285,14 +312,13 @@ function rpgDraw(ms) {
       const squash = bobs * Math.abs(Math.sin(t * 3 + o.homeX)) * 0.04;
       g.drawImage(art.c, sx - art.ax, sy + S * 0.3 - art.ay * (1 + squash), art.w, art.h * (1 + squash));
       if (boss) label('👑 ' + f.name, sx, sy - S * (f.secret ? 1.7 : 1.9), Math.round(Math.max(12, S * 0.26)), h.bosses[o.id] ? '#c9b8e8' : '#ffd24a');
-      else if (o.stunUntil > t) label('💤', sx, sy - S, 14);
     }
   }
   for (const st of rpg.stars) label('💫', X(st.x), Y(st.y) + Math.sin(t * 5 + st.x) * 3, Math.round(S * 0.5));
   const event = rpgEvent(), reg = R_REGIONS[Math.max(0, rpg.land)];
   rpgDark(night, event, X(h.x), Y(h.y), S, W, H);
   const age = ms - rpg.banner;
-  if (age < 2600) { g.globalAlpha = Math.min(1, (2600 - age) / 600); label(reg.name, W / 2, H * 0.22, Math.round(30 * UI), '#ffd879'); label(reg.id === 'town' ? 'Safe ground' : 'Level ' + reg.level + ' and up', W / 2, H * 0.22 + 24 * UI, Math.round(14 * UI)); g.globalAlpha = 1; }
+  if (age < 2600) { g.globalAlpha = Math.min(1, (2600 - age) / 600); label(reg.name, W / 2, H * 0.22, Math.round(30 * UI), '#ffd879'); label(reg.id === 'town' ? 'Safe ground' : 'Monsters around level ' + reg.level, W / 2, H * 0.22 + 24 * UI, Math.round(14 * UI)); g.globalAlpha = 1; }
   if (rpg.stick) { g.globalAlpha = 0.45; circle(rpg.stick.sx, rpg.stick.sy, 44, '#fff4dc', 3); const a = rpg.stick.x - rpg.stick.sx, b = rpg.stick.y - rpg.stick.sy, d = Math.max(1, Math.hypot(a, b) / 40); circle(rpg.stick.sx + a / d, rpg.stick.sy + b / d, 20, '#ff6f7d', 3); g.globalAlpha = 1; }
   rpgHud(night, event);
   g = screen;
@@ -314,19 +340,23 @@ function rpgNextSong() {
 async function rpgFight(o) {
   const h = rpg.h, stats = battleStats(h, o.id), f = stats.foe;
   rpg.fighting = true; rpg.keys.clear(); rpg.stick = null; $('ract').hidden = true;
-  $('rbox').hidden = false; $('rbox').innerHTML = `<div class="rcard"><h2>❗ ${f.name}</h2><p>${f.boss ? f.trait : 'A wild monster!'}</p><p><small>Get your fingers on ${binds.fight.map(keyName).join(' ')}…</small></p></div>`;
-  const [song] = await Promise.all([rpgNextSong(), new Promise(r => setTimeout(r, 900))]);
+  $('rbox').hidden = false; $('rbox').innerHTML = `<div class="rcard"><h2>❗ ${f.name}</h2><p>${f.boss ? f.trait : 'A wild monster!'}</p>${f.abilities.map(a => `<p><small>${R_ABILITIES[a].icon} <b>${R_ABILITIES[a].name}</b>: ${R_ABILITIES[a].text}</small></p>`).join('')}<p><small>Get your fingers on ${binds.fight.map(keyName).join(' ')}…</small></p></div>`;
+  const [song] = await Promise.all([rpgNextSong(), new Promise(r => setTimeout(r, f.abilities.length ? 1800 : 900))]);
   rpgSong = null;
   if (!rpg) return;
   if (!song) { rpg.fighting = false; rpg.grace = 3; $('rbox').hidden = true; toast('No music could be loaded for the battle.'); return; }
-  const full = makeNotes(song.info, level, 4), part = encorePart(full, song.buf.duration, Math.random);
+  // a long song that grows each time the foe outlasts it; bosses get longer ones
+  const full = makeNotes(song.info, level, 4), part = longPart(full, song.buf.duration, 0, f.boss);
   const c = classInfo(h.cls), tier = h.classes[h.cls] || 1, medal = R_ITEMS[h.equip.medal], meal = R_ITEMS[h.equip.food];
   const kit = makeKit({ tier, effects: medal?.fx ? [medal.fx] : [], custom: { mech: c.mech, v: classValues(c, tier), icon: c.icon, title: c.tiers[tier - 1] }, food: meal && h.bag[meal.id] ? { id: meal.id, name: meal.name, icon: meal.icon, ...meal.potion } : null });
   const stage = SHOP.stage.find(s => s.id === RPG_STAGE[f.region]);
   const info = {
-    stats, o, part, place: stage, won: false, event: rpgEvent(), foe: { ...f, ing: f.shape },
+    stats, o, place: stage, won: false, event: rpgEvent(), foe: { ...f, ing: f.shape },
     drank: () => { take(h, meal.id); rpgSave(); },
+    skills: battleSkills(h), coins: 0, full, part, power: makePower(h), tricks: makeFoe(f.abilities), luck: h.boon.grape ? 1.5 : 0,
   };
+  // fruit eaten for a battle is used up by this one
+  for (const fr of R_FRUITS) if (h.boon[fr.id] === 1) delete h.boon[fr.id];
   $('rbox').hidden = true; $('rpg').hidden = true;
   begin({ mode: 'fight', rpg: info, lanes: 4, keys: [...binds.fight], notes: part.notes, chart: part.notes.map(n => ({ ...n })), level, bpm: song.info.bpm, story: null, foes: [0], buffer: song.buf,
     hurt: stats.hurt, hp: Math.max(1, h.hp), max: stats.max, foe: 0, foeHp: stats.hits, left: stats.hits, past: 0, encore: 0, encoreAt: 0, partStart: part.start,
@@ -336,22 +366,24 @@ async function rpgFight(o) {
 function rpgBattleEnd(r, how) {
   const h = rpg.h, info = r.rpg, o = info.o, f = info.stats.foe, t = performance.now() / 1000;
   $('pause').style.display = 'none'; $('drink').style.display = 'none';
+  h.gold += how === 'lost' ? 0 : Math.round(info.coins);
   rpgShow(); rpg.keys.clear(); rpg.stick = null; rpg.last = performance.now(); rpg.fighting = false; rpg.grace = 1.5;
   let body;
   if (how === 'won') {
     h.hp = Math.max(1, Math.min(info.stats.max, r.hp));
-    const got = winBattle(h, o.id, info.event);
+    const got = winBattle(h, o.id, info.event, Math.random, info.luck);
     const extra = Math.round(got.gold * (REWARD[r.level] - 1)); h.gold += extra;
-    o.deadUntil = t + (f.boss ? 300 : 45); o.x = o.homeX; o.y = o.homeY;
+    o.deadUntil = t + (f.boss ? 300 : 45);
     const c = r.count, n = Object.values(c).reduce((a, b) => a + b, 0), acc = n ? Object.keys(WEIGHT).reduce((a, k) => a + c[k] * WEIGHT[k], 0) / n : 0;
-    body = `<h2>${f.boss ? '👑 ' : '⚔ '}${f.name} beaten!</h2><p>+${got.xp} XP · <span class="coins">+🪙 ${got.gold + extra}</span></p>` +
-      (got.drops.length ? `<p>${rpgLoot(got.drops).join('<br>')}</p>` : '') + (got.ups ? `<p><b>⭐ Level up! You are level ${h.lvl}.</b><br><small>${h.points} skill points to spend in the menu.</small></p>` : '') +
+    body = `<h2>${f.boss ? '👑 ' : '⚔ '}${f.name} beaten!</h2><p>+${got.xp} XP · <span class="coins">+🪙 ${got.gold + extra + Math.round(info.coins)}</span></p>` +
+      (got.drops.length ? `<p>${rpgLoot(got.drops).join('<br>')}</p>` : '') +
+      got.skills.map(({ skill: s, n }) => rpgRow(s.icon, `${s.last ? 'Active' : 'New passive'}: ${s.name}${s.last ? ' ×' + n : ''}`, s.text, '', s.rarity)).join('') + (got.ups ? `<p><b>⭐ Level up! You are level ${h.lvl}.</b><br><small>${h.points} stat points to spend in the menu.</small></p>` : '') +
       `<p><small>Accuracy ${(acc * 100).toFixed(1)}% · best combo ${r.best}${r.encore ? ' · music repeated ' + r.encore + '×' : ''}</small></p>`;
   } else if (how === 'lost') {
     const loss = Math.floor(h.gold * 0.1); h.gold -= loss; h.hp = heroStats(h).hp; Object.assign(h, rpgWorld.start);
-    body = `<h2>You were knocked out</h2><p>${f.name} was too much this time. You wake up in Spoonhaven${loss ? `, 🪙 ${loss} lighter` : ''}.</p>`;
+    body = `<h2>You were knocked out</h2><p>${f.name} was too much this time. You wake up in Whisker Market${loss ? `, 🪙 ${loss} lighter` : ''}.</p>`;
   } else {
-    h.hp = Math.max(1, Math.min(info.stats.max, r.hp)); o.stunUntil = t + 4; rpg.grace = 2;
+    h.hp = Math.max(1, Math.min(info.stats.max, r.hp));
     body = `<h2>You slipped away</h2><p>${f.name} is still out there.</p>`;
   }
   rpgSave();
@@ -365,26 +397,46 @@ function rpgClose() { rpg.open = ''; $('rbox').hidden = true; rpg.keys.clear(); 
 const rpgBuffs = it => Object.entries(it.buff || {}).map(([k, v]) => ({ atk: `+${Math.round(v * 100)}% damage`, def: `+${v} guard`, hp: `+${v} HP`, luck: `+${Math.round(v * 100)}% drops`, gold: `+${Math.round(v * 100)}% gold`, heal: `+${Math.round(v * 100)}% healing`, regen: `+${Math.round(v * 100)}% regen`, speed: `+${Math.round(v * 100)}% speed`, dash: `dash ready ${Math.round(v * 100)}% sooner`, xp: `+${Math.round(v * 100)}% XP` })[k]).join(', ');
 const rpgRow = (icon, title, sub, button = '', cls = '') => `<div class="rrow ${cls}"><span>${icon}</span><div><b>${title}</b><small>${sub}</small></div>${button}</div>`;
 const rpgBtn = (act, label, off) => `<button data-r="${act}"${off ? ' disabled' : ''}>${label}</button>`;
-function rpgDialog(type, id) { rpg.open = type === 'statue' ? 'statue' : 'npc'; rpg.who = id; rpg.shopTab = 'buy'; rpg.keys.clear(); rpg.stick = null; $('ract').hidden = true; rpgPaint(); }
+function rpgDialog(type, id) { rpg.open = type === 'npc' ? 'npc' : type; rpg.gtab = 'gear'; rpg.who = id; rpg.shopTab = 'buy'; rpg.keys.clear(); rpg.stick = null; $('ract').hidden = true; rpgPaint(); }
 function rpgMenu(tab) { if (rpg.fighting || rpg.open === 'result') return; rpg.open = 'menu'; rpg.tab = tab || rpg.tab || 'hero'; rpg.keys.clear(); rpg.stick = null; rpgPaint(); }
 function rpgPaint() {
-  const h = rpg.h, box_ = $('rbox'), old = box_.querySelector('.scroll'), top = old && !box_.hidden && rpg.painted === rpg.open + rpg.who + rpg.tab + rpg.shopTab ? old.scrollTop : 0;
-  rpg.painted = rpg.open + rpg.who + rpg.tab + rpg.shopTab;
+  const h = rpg.h, box_ = $('rbox'), old = box_.querySelector('.scroll'), top = old && !box_.hidden && rpg.painted === rpg.open + rpg.who + rpg.tab + rpg.shopTab + rpg.gtab ? old.scrollTop : 0;
+  rpg.painted = rpg.open + rpg.who + rpg.tab + rpg.shopTab + rpg.gtab;
   let head = '', body = '', foot = rpgBtn('close', 'Close');
-  if (rpg.open === 'statue') {
+  if (rpg.open === 'boat') {
+    head = '⛵ The Ferry';
+    body = `<p class="bubble">Far from home? I can row you back to any land before this one.</p>` +
+      R_REGIONS.slice(0, regionIndex(rpg.who)).map(r => rpgRow('🏝️', r.name, r.id === 'town' ? 'Shops and healer' : 'Monsters around level ' + r.level, rpgBtn('sail:' + r.id, 'Sail'))).join('');
+  } else if (rpg.open === 'statue') {
     const c = classInfo(rpg.who), v = classValues(c, 1);
     head = `${c.icon} Statue of the ${c.tiers[0]}`;
-    body = `<p>${c.text(v)}</p><p><small>Tiers: ${c.tiers.join(' → ')}</small></p>` + (h.classes[c.id] ? '<p><b>You already know this class.</b></p>' : `<p>Needs level ${c.learn.level} and 🪙 ${c.learn.gold}.</p><p>${rpgBtn('learn', 'Learn it', h.lvl < c.learn.level || h.gold < c.learn.gold)}</p>`);
+    const own = h.classes[c.id], trick = R_SIGS[c.id];
+    body = `<p>${c.text(classValues(c, own || 1))}</p><p>✨ <b>${trick.name}</b>: ${trick.text}.</p>` +
+      R_SYNERGIES.filter(y => y.needs.cls === c.id).map(y => `<p>🔗 <b>${y.name}</b> with ${y.needs.pas.map(k => R_PASSIVES.find(p => p.kind === k).name.replace(/ I$/, '')).join(' + ')}: ${y.text}.</p>`).join('') +
+      `<p><small>Tiers: ${c.tiers.join(' → ')}${own ? ' · you are tier ' + own : ''}</small></p><p>${h.cls === c.id ? '<b>✓ This is your class now.</b>' : h.rack.includes(c.id) || h.rack.length < h.slots ? rpgBtn('learn', 'Become this class (free)') : rpgBtn('swap', 'Take it in place of your ' + classInfo(h.cls).tiers[h.classes[h.cls] - 1])}</p>` +
+      `<p><small>Class Chest: ${h.rack.length}/${h.slots} slots used${h.rack.includes(c.id) || h.rack.length < h.slots ? '' : '. It is full. A replaced class keeps its tier if you take it again'}.</small></p>`;
+  } else if (rpg.open === 'vault') {
+    head = '🗄 Class Chest';
+    body = `<p><small>One class is in use. The others wait here.</small></p><h3>${h.rack.length} / ${h.slots} slots</h3>` + h.rack.map(id => {
+      const c = classInfo(id), tier = h.classes[id], on = h.cls === id;
+      return rpgRow(c.icon, `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))} ✨ ${R_SIGS[id].text}`, on ? '<b>In use</b>' : `<span class="rbtns">${rpgBtn('use:' + id, 'Use')}${rpgBtn('drop:' + id, rpg.sure === id ? 'Sure?' : 'Remove')}</span>`, on ? 'rare' : '');
+    }).join('') + (h.rack.length < h.slots ? '<p><small>There is room. Visit a statue to add a class.</small></p>' : '') +
+      (h.slots < R_CLASSES.length ? `<p>${rpgBtn('slot', 'Buy a slot · 🪙 ' + slotCost(h), h.gold < slotCost(h))} <span class="coins">🪙 ${h.gold}</span></p>` : '');
+  } else if (rpg.open === 'station') {
+    head = '🛠 Station';
+    body = `<p class="rtabs">${[['gear', 'Gear'], ['skills', 'Skills'], ['relics', 'Relics']].map(([k, l]) => `<button data-r="gtab:${k}" class="${rpg.gtab === k ? 'on' : ''}">${l}</button>`).join('')}</p>` +
+      (rpg.gtab === 'skills' ? rpgSkills(true) : rpg.gtab === 'relics' ? rpgRelics(true) : rpgWorn(true) + rpgOwned(true, ['weapon', 'armor', 'charm', 'medal', 'food']));
   } else if (rpg.open === 'npc') {
     const n = R_NPCS.find(x => x.id === rpg.who);
     head = n.name;
     if (n.line) body = `<p class="bubble">${n.line}</p>`;
     if (n.role === 'healer') { h.hp = heroStats(h).hp; rpgSave(); }
-    if (n.role === 'elder') body += `<p><small>Move with ${['up', 'left', 'down', 'right'].map(k => keyName(rpgKey(k))).join(' ')}, dash with ${keyName(rpgKey('dash'))}, talk with ${keyName(rpgKey('act'))}. On a phone, drag to walk. ☰ opens your menu. Battles use ${binds.fight.map(keyName).join(' ')} at the difficulty picked on the home screen.</small></p>`;
+    if (n.role === 'elder') body += `<p><small>Move with ${['up', 'left', 'down', 'right'].map(k => keyName(rpgKey(k))).join(' ')}, dash with ${keyName(rpgKey('dash'))}, talk with ${keyName(rpgKey('act'))}. On a phone, drag to walk. ☰ opens your menu. Battles use ${binds.fight.map(keyName).join(' ')}, with actives on 1 2 3, at the difficulty picked on the home screen.</small></p>`;
     if (['shop', 'potion', 'forge', 'black'].includes(n.role)) {
       const forge = n.role === 'forge', tabs = forge ? [['buy', 'Cores'], ['up', 'Raise class'], ['sell', 'Sell']] : [['buy', 'Buy'], ['sell', 'Sell']];
       body += `<p>${tabs.map(([k, l]) => `<button data-r="stab:${k}" class="${rpg.shopTab === k ? 'on' : ''}">${l}</button>`).join(' ')} <span class="coins">🪙 ${h.gold}</span></p>`;
-      if (rpg.shopTab === 'buy') body += shopStock(n.role, h.lvl).map(it => rpgRow(it.icon, `${it.name}${h.bag[it.id] ? ' <i>(have ' + h.bag[it.id] + ')</i>' : ''}`, [rpgBuffs(it), it.text, it.level > 1 ? 'Lv ' + it.level : ''].filter(Boolean).join(' · '), rpgBtn('buy:' + it.id, '🪙 ' + it.price, h.gold < it.price), it.rarity)).join('') || '<p>Nothing for you yet. Come back stronger.</p>';
+      if (rpg.shopTab === 'buy') body += shopStock(n.role).map(it => rpgRow(it.icon, `${it.name}${h.bag[it.id] ? ' <i>(have ' + h.bag[it.id] + ')</i>' : ''}`, [rpgBuffs(it), it.text].filter(Boolean).join(' · '), rpgBtn('buy:' + it.id, '🪙 ' + it.price, h.gold < it.price), it.rarity)).join('') || '<p>Nothing for you yet. Come back stronger.</p>';
+      if (rpg.shopTab === 'buy' && n.role === 'potion') body += '<h3>Actives for your slots</h3>' + forSale(h).map(s => rpgRow(s.icon, `${s.name} <i>×${h.stock[s.id] || 0}/${STACK_MAX}</i>`, s.text, rpgBtn('buyact:' + s.id, '🪙 ' + ACTIVE_PRICE, h.gold < ACTIVE_PRICE || (h.stock[s.id] || 0) >= STACK_MAX))).join('');
       else if (rpg.shopTab === 'sell') body += Object.entries(h.bag).filter(([i]) => sellPrice(R_ITEMS[i])).map(([i, c]) => rpgRow(R_ITEMS[i].icon, `${R_ITEMS[i].name} ×${c}`, Object.values(h.equip).includes(i) ? 'equipped' : '', rpgBtn('sell:' + i, '+🪙 ' + sellPrice(R_ITEMS[i]), Object.values(h.equip).includes(i) && c === 1), R_ITEMS[i].rarity)).join('') || '<p>You have nothing to sell.</p>';
       else body += Object.keys(h.classes).map(rpgClassRow(true)).join('');
     }
@@ -395,27 +447,25 @@ function rpgPaint() {
     }
   } else {
     head = 'Menu';
-    body = `<p class="rtabs">${[['hero', 'Hero'], ['bag', 'Bag'], ['classes', 'Classes'], ['quests', 'Quests'], ['map', 'Map'], ['keys', 'Keys']].map(([k, l]) => `<button data-r="tab:${k}" class="${rpg.tab === k ? 'on' : ''}">${l}</button>`).join('')}</p>`;
+    body = `<p class="rtabs">${[['hero', 'Hero'], ['skills', 'Skills'], ['bag', 'Bag'], ['classes', 'Classes'], ['quests', 'Quests'], ['map', 'Map'], ['keys', 'Keys']].map(([k, l]) => `<button data-r="tab:${k}" class="${rpg.tab === k ? 'on' : ''}">${l}</button>`).join('')}</p>`;
     foot = rpgBtn('close', 'Back to the world') + ' ' + rpgBtn('leave', 'Leave RPG');
     const s = heroStats(h);
     if (rpg.tab === 'hero') {
       const c = classInfo(h.cls), tier = h.classes[h.cls];
       body += `<p><b>Level ${h.lvl}</b> · ${h.xp}/${xpNeed(h.lvl)} XP · 🪙 ${h.gold}</p><p>❤ ${s.hp} HP · ⚔ ${s.atk} attack · 🛡 ${s.def} guard · 🍀 +${Math.round(s.luck * 100)}% drops</p>` +
-        `<p>${c.icon} <b>${c.tiers[tier - 1]}</b> (tier ${tier})<br><small>${c.text(classValues(c, tier))}</small></p><h3>Skill points: ${h.points}</h3>` +
+        `<p>${c.icon} <b>${c.tiers[tier - 1]}</b> (tier ${tier})<br><small>${c.text(classValues(c, tier))}<br>✨ ${R_SIGS[c.id].name}: ${R_SIGS[c.id].text}</small></p>` +
+        `<p>🔗 <b>Synergies on:</b> ${synergies(h).map(y => y.icon + ' ' + y.name).join(', ') || 'none yet (see Skills)'}</p>` +
+        (R_FRUITS.some(f => h.boon[f.id] === 1) ? `<p>Fruit for your next battle: ${R_FRUITS.filter(f => h.boon[f.id] === 1).map(f => f.icon).join(' ')}</p>` : '') + `<h3>Stat points: ${h.points}</h3>` +
         [['atk', '⚔ Damage', '+3% attack'], ['hp', '❤ Health', '+14 HP'], ['def', '🛡 Guard', '+3 guard'], ['luck', '🍀 Luck', '+2% drops']].map(([k, l, d]) => rpgRow('', `${l} · ${h.skills[k]}`, d + ' each', rpgBtn('skill:' + k, '+1', !h.points))).join('') +
-        '<h3>Equipped</h3>' + ['weapon', 'armor', 'charm', 'medal', 'food', 'relic'].map(k => {
-          const it = k === 'relic' ? R_RELICS.find(x => x.id === h.equip.relic) : R_ITEMS[h.equip[k]];
-          return rpgRow(it?.icon || '➖', it ? it.name : 'No ' + k, it ? [k === 'food' ? '×' + (h.bag[it.id] || 0) : rpgBuffs(it), it.text].filter(Boolean).join(' · ') : 'Equip one from your bag', it ? rpgBtn('off:' + k, 'Remove') : '', it?.rarity || '');
-        }).join('');
+        rpgWorn(false);
+    } else if (rpg.tab === 'skills') {
+      body += rpgSkills(false);
     } else if (rpg.tab === 'bag') {
-      body += '<h3>Relics</h3>' + (h.relics.map(i => R_RELICS.find(x => x.id === i)).map(r => rpgRow(r.icon, r.name, [rpgBuffs(r), r.text].filter(Boolean).join(' · '), rpgBtn('relic:' + r.id, h.equip.relic === r.id ? 'Worn ✓' : 'Wear'))).join('') || '<p><small>None yet. Look in hidden rooms and help people.</small></p>');
-      for (const [kind, label] of [['weapon', 'Weapons'], ['armor', 'Armor'], ['charm', 'Charms'], ['medal', 'Medals'], ['food', 'Food'], ['core', 'Cores'], ['material', 'Materials']]) {
-        const have = Object.keys(h.bag).filter(i => R_ITEMS[i].kind === kind);
-        if (have.length) body += `<h3>${label}</h3>` + have.map(i => { const it = R_ITEMS[i], wear = kind in h.equip; return rpgRow(it.icon, `${it.name} ×${h.bag[i]}`, [rpgBuffs(it), it.text, wear && it.level > h.lvl + 3 ? 'Needs level ' + (it.level - 3) : ''].filter(Boolean).join(' · '), wear ? rpgBtn('equip:' + i, h.equip[kind] === i ? 'Equipped ✓' : 'Equip', it.level > h.lvl + 3) : '', it.rarity); }).join('');
-      }
+      body += rpgRelics(false) + rpgOwned(false, ['weapon', 'armor', 'charm', 'medal', 'food', 'core', 'material']);
     } else if (rpg.tab === 'classes') {
-      body += `<p><small>${Object.keys(h.classes).length} / ${R_CLASSES.length} learned. Smith Anko in town raises their tier.</small></p>` + Object.keys(h.classes).map(rpgClassRow(false)).join('') + '<h3>Not learned yet</h3>' +
-        R_CLASSES.filter(c => !h.classes[c.id]).map(c => rpgRow('❔', c.tiers[0], `A statue teaches it. Level ${c.learn.level}, 🪙 ${c.learn.gold}.`)).join('');
+      const where = id => R_REGIONS[regionAt(...(t => [t.x, t.y])(rpgWorld.things.find(t => t.type === 'statue' && t.id === id)))].name;
+      body += `<p><small>Statues give a class, free. Switch between the ones you keep at a Class Chest. Smith Anko in town raises tiers.</small></p>` + rpgClassRow(false)(h.cls) + '<h3>Statues</h3>' +
+        R_CLASSES.map(c => rpgRow(c.icon, c.tiers[(h.classes[c.id] || 1) - 1], `${where(c.id)} · ✨ ${R_SIGS[c.id].text}`, h.cls === c.id ? '<b>✓</b>' : '')).join('');
     } else if (rpg.tab === 'quests') {
       body += Object.keys(h.quests).map(n => { const q = quest(+n), who = R_NPCS.find(x => x.quest === +n), done = h.quests[n].done; return rpgRow(done ? '✅' : '📜', `${who.name} · ${R_REGIONS.find(r => r.id === who.region).name}`, done ? 'Done' : `${q.text} (${questCount(h, q)}/${q.need})`); }).join('') || '<p>No quests yet. Look for people with a ! over them.</p>';
     } else if (rpg.tab === 'map') {
@@ -429,11 +479,46 @@ function rpgPaint() {
   box_.querySelector('.scroll').scrollTop = top;
   if ($('rmini')) rpgMini();
 }
+// gear and skills are shown anywhere, but only a Station lets you change them
+const atStation = '<p><small>🛠 Change these at a Station. Every land has one by its crossroads.</small></p>';
+function rpgWorn(can) {
+  const h = rpg.h;
+  return (can ? '' : atStation) + '<h3>Equipped</h3>' + ['weapon', 'armor', 'charm', 'medal', 'food', 'relic'].map(k => {
+    const it = k === 'relic' ? R_RELICS.find(x => x.id === h.equip.relic) : R_ITEMS[h.equip[k]];
+    return rpgRow(it?.icon || '➖', it ? it.name : 'No ' + k, it ? [k === 'food' ? '×' + (h.bag[it.id] || 0) : rpgBuffs(it), it.text].filter(Boolean).join(' · ') : 'Nothing worn', it && can ? rpgBtn('off:' + k, 'Remove') : '', it?.rarity || '');
+  }).join('');
+}
+function rpgRelics(can) {
+  const h = rpg.h;
+  return '<h3>Relics</h3>' + (h.relics.map(i => R_RELICS.find(x => x.id === i)).map(r => rpgRow(r.icon, r.name, [rpgBuffs(r), r.text].filter(Boolean).join(' · '), can ? rpgBtn('relic:' + r.id, h.equip.relic === r.id ? 'Worn ✓' : 'Wear') : h.equip.relic === r.id ? '<b>✓</b>' : '')).join('') || '<p><small>None yet. Look in hidden rooms and help people.</small></p>');
+}
+function rpgOwned(can, kinds) {
+  const h = rpg.h, names = { weapon: 'Weapons', armor: 'Armor', charm: 'Charms', medal: 'Medals', food: 'Food', core: 'Cores', material: 'Materials' };
+  return kinds.map(kind => {
+    const have = Object.keys(h.bag).filter(i => R_ITEMS[i].kind === kind);
+    return have.length ? `<h3>${names[kind]}</h3>` + have.map(i => { const it = R_ITEMS[i], wear = kind in h.equip, on = h.equip[kind] === i; return rpgRow(it.icon, `${it.name} ×${h.bag[i]}`, [rpgBuffs(it), it.text].filter(Boolean).join(' · '), !wear ? '' : can ? rpgBtn('equip:' + i, on ? 'Equipped ✓' : 'Equip') : on ? '<b>✓</b>' : '', it.rarity); }).join('') : '';
+  }).join('');
+}
+function rpgSkills(can) {
+  const h = rpg.h;
+  const count = s => s.last ? ` <i>×${h.stock[s.id] || 0}/${STACK_MAX}</i>` : '';
+  const btn = (s, label) => can ? rpgBtn('wear:' + s.id, label) : '';
+  const slot = (list, id, i, key) => { const s = list.find(x => x.id === id); return s ? rpgRow(s.icon, (key ? i + 1 + ' · ' : '') + s.name + count(s), s.text, btn(s, 'Take off'), s.rarity) : rpgRow('➖', (key ? i + 1 + ' · ' : '') + 'Empty slot', can ? 'Wear one from below' : 'Nothing worn', ''); };
+  const spare = (list, on) => list.filter(s => !on.includes(s.id) && skillOwned(h, s)).sort((a, b) => b.grade - a.grade)
+    .map(s => rpgRow(s.icon, s.name + count(s), s.text, btn(s, 'Wear'), s.rarity)).join('') || '<p><small>Nothing spare.</small></p>';
+  const needs = y => [y.needs.cls && classInfo(y.needs.cls).tiers[0] + ' class', ...(y.needs.pas || []).map(k => R_PASSIVES.find(p => p.kind === k).name.replace(/ I$/, '')), y.needs.loaded && y.needs.loaded + ' items loaded'].filter(Boolean).join(' + ');
+  return (can ? `<p>${rpgBtn('best', 'Wear my best')}</p>` : atStation) +
+    `<p><small>In battle, 1 2 3 (or tap) uses one item from that slot’s stack. Every active lasts a number of notes; pressing again adds time.</small></p>` +
+    '<h3>Active</h3>' + h.act.map((id, i) => slot(R_ACTIVES, id, i, true)).join('') +
+    '<h3>Passive</h3>' + h.pas.map((id, i) => slot(R_PASSIVES, id, i)).join('') +
+    '<h3>Your other actives</h3>' + spare(R_ACTIVES, h.act) + '<h3>Your other passives</h3>' + spare(R_PASSIVES, h.pas) +
+    '<h3>Synergies</h3>' + R_SYNERGIES.map(y => ({ y, on: synergies(h).includes(y) })).sort((a, b) => b.on - a.on || (b.y.needs.cls === h.cls) - (a.y.needs.cls === h.cls)).map(({ y, on }) => rpgRow(y.icon, y.name + (on ? ' ✓' : ''), `${needs(y)} → ${y.text}`, '', on ? 'epic' : '')).join('');
+}
 function rpgClassRow(forge) {
   return id => {
     const h = rpg.h, c = classInfo(id), tier = h.classes[id], need = upgradeNeeds(h, id);
-    const wants = need ? `Next: Lv ${need.level}, 🪙 ${need.gold}, ${R_ITEMS[need.core].name}, ${need.mats}× ${R_ITEMS[need.mat].name} (have ${h.bag[need.mat] || 0})` : 'Highest tier';
-    return rpgRow(c.icon, `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))}<br>${wants}`, forge ? (need ? rpgBtn('up:' + id, 'Raise', !need.ready) : '') : rpgBtn('use:' + id, h.cls === id ? 'In use ✓' : 'Use'), h.cls === id ? 'rare' : '');
+    const wants = need ? `Next: 🪙 ${need.gold}, ${R_ITEMS[need.core].name}, ${need.mats}× ${R_ITEMS[need.mat].name} (have ${h.bag[need.mat] || 0})` : 'Highest tier';
+    return rpgRow(c.icon, `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))}<br>${wants}`, forge && need ? rpgBtn('up:' + id, 'Raise', !need.ready) : '', h.cls === id ? 'rare' : '');
   };
 }
 function rpgMini() {
@@ -443,7 +528,7 @@ function rpgMini() {
     c.fillStyle = seen ? reg.pal[0] : '#2a2150'; c.fillRect(ox * P, oy * P, RW * P, RH * P);
     if (seen) for (let y = oy; y < oy + RH; y++) for (let x = ox; x < ox + RW; x++) {
       const t = rpgWorld.tiles[y * WORLD_W + x], room = rpgRoomAt(x, y);
-      const col = t === T.block || ((t === T.hidden || t === T.door) && !h.secrets[room?.id]) ? reg.pal[2] : t === T.water ? '#3f8fd0' : t === T.path ? '#d9bc8a' : t === T.hidden || t === T.door ? '#b98ae0' : t === T.gate ? '#d9a94a' : '';
+      const col = t === T.block || ((t === T.hidden || t === T.door) && !h.secrets[room?.id]) ? reg.pal[2] : t === T.water ? '#3f8fd0' : t === T.path ? '#d9bc8a' : t === T.hidden || t === T.door ? '#b98ae0' : '';
       if (col) { c.fillStyle = col; c.fillRect(x * P, y * P, P, P); }
     }
     c.strokeStyle = '#1d1438'; c.lineWidth = 3; c.strokeRect(ox * P, oy * P, RW * P, RH * P);
@@ -452,7 +537,7 @@ function rpgMini() {
   });
   for (const t of rpgWorld.things) {
     if (!h.seen[R_REGIONS[regionAt(t.x, t.y)].id] || (t.room && !h.secrets[t.room])) continue;
-    const col = t.type === 'boss' ? '#ff4d5f' : t.type === 'npc' ? '#fff' : t.type === 'statue' ? '#c9c6d8' : t.type === 'chest' && !h.chests[t.id] ? '#ffd24a' : '';
+    const col = t.type === 'boss' ? '#ff4d5f' : t.type === 'npc' ? '#fff' : t.type === 'statue' ? '#c9c6d8' : t.type === 'boat' ? '#63e0ff' : t.type === 'tree' ? '#3ddc5a' : t.type === 'station' || t.type === 'vault' ? '#7dffc4' : t.type === 'chest' && !h.chests[t.id] ? '#ffd24a' : '';
     if (col) { c.fillStyle = col; c.fillRect(t.x * P - 1, t.y * P - 1, P + 2, P + 2); }
   }
   c.fillStyle = '#63c5ff'; c.strokeStyle = '#1d1438'; c.lineWidth = 3; c.beginPath(); c.arc(h.x * P, h.y * P, 7, 0, 7); c.fill(); c.stroke();
@@ -463,15 +548,28 @@ function rpgClick(cmd) {
   if (a === 'leave') return leaveRpg();
   if (a === 'tab') { rpg.tab = b; rpg.capture = null; }
   if (a === 'stab') rpg.shopTab = b;
+  if (a === 'gtab') rpg.gtab = b;
+  // gear only changes at a Station, stored classes only at a Class Chest
+  if (['wear', 'best', 'equip', 'off', 'relic'].includes(a) && rpg.open !== 'station') return;
+  if (['use', 'drop', 'slot'].includes(a) && rpg.open !== 'vault') return;
+  if (a === 'use') useClass(h, b);
+  if (a === 'drop' && rpg.sure === b) dropClass(h, b);
+  rpg.sure = a === 'drop' && rpg.sure !== b ? b : '';
+  if (a === 'slot' && buySlot(h)) toast(`🗄 A new slot: ${h.slots} in all.`);
+  if (a === 'swap' && learnClass(h, rpg.who, true)) toast(`${classInfo(rpg.who).icon} You are now a ${classInfo(rpg.who).tiers[h.classes[rpg.who] - 1]}!`);
+  if (['use', 'learn', 'swap'].includes(a)) h.hp = Math.min(h.hp, heroStats(h).hp);
+  if (a === 'sail') return rpgSail(b);
+  if (a === 'wear') wearSkill(h, b);
+  if (a === 'best') wearBest(h);
+  if (a === 'buyact') buyActive(h, b);
   if (a === 'buy') buy(h, b);
   if (a === 'sell') sell(h, b);
   if (a === 'equip') equip(h, b);
   if (a === 'off') { h.equip[b] = ''; h.hp = Math.min(h.hp, heroStats(h).hp); }
   if (a === 'relic') { h.equip.relic = h.equip.relic === b ? '' : b; h.hp = Math.min(h.hp, heroStats(h).hp); }
   if (a === 'skill' && h.points) { h.points--; h.skills[b]++; }
-  if (a === 'use') h.cls = b;
   if (a === 'up' && upgradeClass(h, b)) toast(`⭐ Now a ${classInfo(b).tiers[h.classes[b] - 1]}!`);
-  if (a === 'learn' && !learnClass(h, rpg.who)) { h.cls = rpg.who; toast(`You learned ${classInfo(rpg.who).tiers[0]}!`); }
+  if (a === 'learn' && learnClass(h, rpg.who)) toast(`${classInfo(rpg.who).icon} You are now a ${classInfo(rpg.who).tiers[h.classes[rpg.who] - 1]}!`);
   if (a === 'accept') acceptQuest(h, R_NPCS.find(x => x.id === rpg.who).quest);
   if (a === 'turnin') { const got = finishQuest(h, R_NPCS.find(x => x.id === rpg.who).quest); if (got) toast(`📜 Quest done! 🪙 ${got.gold} · ${got.xp} XP${got.ups ? ' · level up!' : ''}`); }
   if (a === 'key') rpg.capture = b;

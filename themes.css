@@ -1,0 +1,110 @@
+/* The grown-up themes. Cozy has none of these rules. Colours and type first, then one shared design. */
+html[data-theme=studio]{--ink:#eef1ff;--cream:#121737;--paper:#1d2450;--coral:#ff4fa3;--honey:#35e0ff;--mint:#4af0b8;--sky:#8b6cff;--card:#1a2048;--line:#323c78;--muted:#a9b2e8;--deep:#070a18;--on:#060817;
+  --glass:linear-gradient(160deg,#1a2050f2,#0e1230f5);--a1:linear-gradient(135deg,#35e0ff,#4a7dff);--a2:linear-gradient(135deg,#ff4fa3,#a93cff);--a3:linear-gradient(135deg,#8b6cff,#3d2fb8);--a1t:#060817;--a2t:#fff;--a3t:#fff;--glow:#35e0ff55;
+  --page:radial-gradient(70% 55% at 12% 8%,#3a2a9a66,transparent 70%),radial-gradient(60% 50% at 92% 18%,#ff4fa344,transparent 70%),radial-gradient(70% 55% at 75% 105%,#1fb8e044,transparent 70%),linear-gradient(#070a18,#0b0f28);--face:system-ui,-apple-system,Roboto,sans-serif}
+html[data-theme=office]{--ink:#1f2340;--cream:#fdfcff;--paper:#eef0fc;--coral:#ff6b5e;--honey:#f2a93b;--mint:#10b58a;--sky:#4f46e5;--card:#fff;--line:#dcdef2;--muted:#666c93;--deep:#1f2340;--on:#1f2340;
+  --glass:linear-gradient(160deg,#fffffff5,#f7f6fff0);--a1:linear-gradient(135deg,#5b54f0,#8b5cf6);--a2:linear-gradient(135deg,#ff7a5c,#f4508c);--a3:linear-gradient(135deg,#0fbf95,#0e8fb0);--a1t:#fff;--a2t:#fff;--a3t:#fff;--glow:#4f46e544;
+  --page:radial-gradient(65% 55% at 8% 5%,#c9c2ff,transparent 70%),radial-gradient(55% 50% at 95% 15%,#ffd2c2,transparent 70%),radial-gradient(70% 55% at 80% 105%,#bdefe2,transparent 70%),linear-gradient(#eef0fb,#e7eaf8);--face:system-ui,-apple-system,Roboto,sans-serif}
+html[data-theme=noir]{--ink:#f3ead7;--cream:#161210;--paper:#221b16;--coral:#c8202f;--honey:#d4a94e;--mint:#b08d45;--sky:#d4a94e;--card:#1d1814;--line:#5a4628;--muted:#b9a988;--deep:#0b0908;--on:#f3ead7;
+  --glass:linear-gradient(160deg,#1c1713f7,#100d0bf8);--a1:linear-gradient(135deg,#f3d789,#b8882f);--a2:linear-gradient(135deg,#d8303f,#7d0f1b);--a3:linear-gradient(135deg,#2c241d,#15110e);--a1t:#171006;--a2t:#fbeed3;--a3t:#f1d589;--glow:#d4a94e44;
+  --page:radial-gradient(60% 50% at 50% 0%,#5a1a1f66,transparent 75%),repeating-conic-gradient(from 0deg at 50% 112%,#d4a94e12 0 4deg,transparent 4deg 12deg),linear-gradient(#0b0908,#141010);--face:Georgia,"Times New Roman",serif}
+
+html[data-theme] body,html[data-theme] button,html[data-theme] .file,html[data-theme] input,html[data-theme] select{font-family:var(--face)}
+html[data-theme] body{background:var(--deep)}
+html[data-theme] #menu{background:var(--page)!important}
+html[data-theme] #menu.over{background:#05040acc!important}
+html[data-theme] small{opacity:1;color:var(--muted)}
+html[data-theme] button small{color:inherit;opacity:.82}
+
+/* the title, with a small equaliser for a mark */
+html[data-theme] h1{display:flex;align-items:center;justify-content:center;gap:.32em;color:var(--ink);text-shadow:none;letter-spacing:5px;font-weight:800;font-size:34px}
+html[data-theme] h1::before{content:"";width:1.05em;height:.9em;background:var(--a2);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2010v4M9%205v14M14%208v8M19%203v18%27%20stroke-width%3D%273%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2010v4M9%205v14M14%208v8M19%203v18%27%20stroke-width%3D%273%27/%3E%3C/svg%3E") center/contain no-repeat}
+html[data-theme] h1 span{color:transparent;background:var(--a1);-webkit-background-clip:text;background-clip:text;font-weight:300}
+html[data-theme=office] h1 span{background:var(--a2);-webkit-background-clip:text;background-clip:text}
+html[data-theme=noir] h1{text-transform:uppercase;letter-spacing:8px;font-weight:400}
+html[data-theme] h2{letter-spacing:1.5px;text-transform:uppercase;font-size:15px}
+html[data-theme] h2::after{content:"";display:block;width:38px;height:3px;border-radius:3px;margin:6px auto 0;background:var(--a2)}
+html[data-theme] h3{letter-spacing:1px;text-transform:uppercase;font-size:13px;color:var(--muted);text-align:left}
+
+/* panels */
+html[data-theme] .wrap>div,html[data-theme] .rcard,html[data-theme] #player,html[data-theme] .wrap>div#inventory{background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px #0007,inset 0 1px 0 #ffffff14}
+html[data-theme=office] .wrap>div,html[data-theme=office] .rcard,html[data-theme=office] #player,html[data-theme=office] .wrap>div#inventory{box-shadow:0 18px 50px #4f46e526,0 2px 8px #1f23401a}
+html[data-theme=noir] .wrap>div,html[data-theme=noir] .rcard,html[data-theme=noir] #player,html[data-theme=noir] .wrap>div#inventory{border-radius:4px;box-shadow:0 0 0 4px #0b0908,0 0 0 5px var(--line),0 18px 50px #000a}
+html[data-theme] .startrow{background:var(--cream)}
+
+/* buttons */
+html[data-theme] button,html[data-theme] .file{background:linear-gradient(180deg,#ffffff0f,#ffffff00),var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;box-shadow:0 2px 6px #0003;font-weight:650;letter-spacing:.2px}
+html[data-theme=office] button,html[data-theme=office] .file{background:var(--card);box-shadow:0 2px 8px #1f23401a}
+html[data-theme=noir] button,html[data-theme=noir] .file{border-radius:3px}
+@media (hover:hover){html[data-theme] button:hover:not(:disabled),html[data-theme] .file:hover{border-color:var(--sky);box-shadow:0 4px 16px var(--glow)}}
+html[data-theme] button:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 3px #0004}
+html[data-theme] button.on,html[data-theme] .item.worn,html[data-theme] #inventory button.on{background:var(--a2);color:var(--a2t);border-color:transparent;box-shadow:0 4px 16px var(--glow)}
+html[data-theme] .big,html[data-theme] .alt,html[data-theme] #drink,html[data-theme] #ract{background:var(--a1);color:var(--a1t);border-color:transparent;box-shadow:0 6px 20px var(--glow)}
+
+/* the three ways in */
+html[data-theme] button.huge{border:0;border-radius:16px;min-height:112px;overflow:hidden;position:relative;text-transform:uppercase;letter-spacing:2px;font-size:22px;box-shadow:0 10px 26px #0005}
+html[data-theme=noir] button.huge{border-radius:4px;border:1px solid var(--line)}
+html[data-theme] button.huge::after{content:"";position:absolute;inset:0;background:linear-gradient(155deg,#ffffff38,#ffffff00 46%);pointer-events:none}
+html[data-theme] button.huge small{text-transform:none;letter-spacing:0;color:inherit}
+html[data-theme] #fight{background:var(--a1);color:var(--a1t)}
+html[data-theme] #openstory{background:var(--a2);color:var(--a2t)}
+html[data-theme] #openrpg{background:var(--a3);color:var(--a3t)}
+html[data-theme] #fight:disabled{opacity:.55}
+html[data-theme] .huge>span,html[data-theme] .tiles button>span:first-child{display:block;width:30px;height:30px;margin:0 auto 4px;background:currentColor;font-size:0;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+html[data-theme] .tiles button>span:first-child{width:22px;height:22px}
+html[data-theme] .tiles{gap:7px}
+html[data-theme] .tiles button{padding:9px 0 7px;border-radius:13px}
+html[data-theme=noir] .tiles button{border-radius:3px}
+html[data-theme] .tiles button>span:first-child{color:var(--sky);background:var(--sky)}
+html[data-theme] .tiles button:first-child{background:var(--card);color:var(--ink)}
+html[data-theme] .badge{background:var(--a2);color:var(--a2t);border:0;box-shadow:0 2px 8px var(--glow)}
+@media (max-height:620px){html[data-theme] button.huge{min-height:70px;font-size:19px}html[data-theme] .huge>span{display:none}}
+
+/* rows, chips and cards */
+html[data-theme] .songrow,html[data-theme] .order,html[data-theme] .rrow,html[data-theme] .bubble,html[data-theme] .field input,html[data-theme] select,html[data-theme] .hungry button,html[data-theme] .hungry .cat .play,html[data-theme] .talkbtn,html[data-theme] .secret,html[data-theme] .meter,html[data-theme] .hbar,html[data-theme] .now,html[data-theme] .pantry div,html[data-theme] .stats div,html[data-theme] .colors input,html[data-theme] #board.memory button.open,html[data-theme] #board.jars button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+html[data-theme] .rrow{border-left:4px solid var(--c,var(--sky));background:linear-gradient(90deg,#ffffff0d,#ffffff00 55%),var(--card)}
+html[data-theme] .now{border-left:4px solid var(--sky);box-shadow:0 6px 18px #0003}
+html[data-theme] .disc{border:0;box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--sky),0 0 18px var(--glow)}
+html[data-theme] .pantry div b{color:var(--sky);font-size:22px}
+html[data-theme] .songrow.on,html[data-theme] #board button.open,html[data-theme] #board.sudoku button.given,html[data-theme] #board.recipe button.now,html[data-theme] #board.picture button.clue,html[data-theme] #board.snake button,html[data-theme] #board.jars button.sel{background:var(--paper)}
+html[data-theme] .songrow.on{border-color:var(--sky);box-shadow:0 0 0 1px var(--sky),0 6px 18px var(--glow)}
+html[data-theme] #hero,html[data-theme] #feast,html[data-theme] #tface,html[data-theme] #calpad{border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 26px #0005}
+html[data-theme] .hungry canvas{animation:none}
+html[data-theme] .rank{background:var(--a3);color:var(--a3t)}
+html[data-theme] .coins,html[data-theme] #grade,html[data-theme] #toast{background:var(--card);color:var(--ink);border-color:var(--sky);box-shadow:0 8px 24px var(--glow)}
+html[data-theme] .coins{border:1px solid var(--line)}
+html[data-theme] input[type=range],html[data-theme] #player input{accent-color:var(--sky)}
+html[data-theme] .rrow>span,html[data-theme] .slot span,html[data-theme] .ccard>span{filter:saturate(.85)}
+html[data-theme=noir] .rrow>span,html[data-theme=noir] .slot span,html[data-theme=noir] .ccard>span,html[data-theme=noir] #skills span{filter:sepia(1) saturate(1.2)}
+html[data-theme] #skills button{border-radius:12px;border:1px solid #ffffff55;background:linear-gradient(to top,var(--sky) var(--fill,0%),#14162ee0 var(--fill,0%));color:#fff}
+html[data-theme] #skills button.ready{background:var(--a3);color:var(--a3t)}
+html[data-theme] #skills button.on{background:linear-gradient(to top,#10b58a var(--fill,0%),#0d4a42 var(--fill,0%));color:#fff}
+html[data-theme] #skills button.g2{border:2px solid #b06bff}html[data-theme] #skills button.g3{border:2px solid #ffb020}
+
+/* puzzles on dark themes */
+html[data-dark] #board.sudoku button.shut{background:#0c0f22}
+html[data-dark] #board.sudoku button.mine{color:var(--sky)}
+html[data-dark] #board.sudoku button.bad,html[data-dark] #board.sudoku button.sel{background:var(--coral);color:#fff}
+
+/* the adventurer's sheet */
+html[data-theme] #inventory h2,html[data-theme] #inventory h3,html[data-theme] #ptitle,html[data-theme] .ccard .txt>b,html[data-theme] .ccard .pips,html[data-theme] #invnote{color:var(--ink);text-shadow:none;border-color:var(--line)}
+html[data-theme] #ptitle small{color:var(--muted)}
+html[data-theme] #inventory button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+html[data-theme] #sheet,html[data-theme] .ccard,html[data-theme] #vitals div,html[data-theme] #detail,html[data-theme] #inventory button.slot{background:var(--paper);color:var(--ink);box-shadow:none}
+html[data-theme] #inventory button.slot{border:2px solid var(--r);box-shadow:inset 0 0 14px #0004}
+html[data-dark] #inventory .up{color:#7ee2a8}
+html[data-theme] #fight{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204l13%208-13%208z%27%20fill%3D%27black%27/%3E%3C/svg%3E")}
+html[data-theme] #openstory{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206c-2-2-5-2-9-1v14c4-1%207-1%209%201%202-2%205-2%209-1V5c-4-1-7-1-9%201zM12%206v14%27/%3E%3C/svg%3E")}
+html[data-theme] #openrpg{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M15.5%208.5l-2%205-5%202%202-5z%27%20fill%3D%27black%27/%3E%3C/svg%3E")}
+html[data-theme] #kitchen{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%203v8M4%203v5a3%203%200%200%200%206%200V3M7%2011v10M17%203c-3%203-3%208%200%2010v8%27/%3E%3C/svg%3E")}
+html[data-theme] #opengames{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%277%27%20width%3D%2718%27%20height%3D%2711%27%20rx%3D%275.5%27/%3E%3Cpath%20d%3D%27M8%2010.500v4M6%2012.500h4%27/%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2711.500%27%20r%3D%27.8%27%20fill%3D%27black%27/%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2714%27%20r%3D%27.8%27%20fill%3D%27black%27/%3E%3C/svg%3E")}
+html[data-theme] .openshop{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%208h14l-1%2013H6zM9%208V6a3%203%200%200%201%206%200v2%27/%3E%3C/svg%3E")}
+html[data-theme] #openarts{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204h10l4%205-9%2012L3%209zM3%209h18M9%209l3%2011%203-11-3-5z%27/%3E%3C/svg%3E")}
+html[data-theme] #openinv{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%275%27%20y%3D%277%27%20width%3D%2714%27%20height%3D%2714%27%20rx%3D%274%27/%3E%3Cpath%20d%3D%27M9%207V5a3%203%200%200%201%206%200v2M8%2014h8M12%2014v3%27/%3E%3C/svg%3E")}
+html[data-theme] #opensettings{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h10M18%207h2M4%2017h4M12%2017h8%27/%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%277%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%2710%27%20cy%3D%2717%27%20r%3D%272%27/%3E%3C/svg%3E")}
+
+/* the title sits still, and stays clear of the music bar on a wide screen */
+html[data-theme] h1{animation:none}
+html[data-theme] .desk h1,html[data-theme] body.desk h1,html[data-theme] .desk.wrap>h1{justify-content:flex-start}
+html[data-theme=noir] h1{letter-spacing:5px}
+html[data-theme] #fight:disabled{opacity:.68}

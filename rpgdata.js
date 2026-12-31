@@ -96,6 +96,145 @@ const R_RELICS = [
   relic('cat', '🐱', 'Lucky Cat', { luck: 0.1, gold: 0.1 }, '+10% drops and gold'), relic('crown', '👑', 'Paper Crown', { atk: 0.06, def: 8, hp: 30 }, '+6% attack, +8 guard, +30 health'),
 ];
 
+// Skills are items: 3 Active slots (keys 1 2 3) and 3 Passive slots. Each comes in three grades.
+// Actives are used up: a slot holds a stack of up to 20 of one item. Passives are kept for good.
+// Every active lasts a number of notes and has no cooldown: pressing again adds its time on top.
+const ACTIVE_MAX = 3, PASSIVE_MAX = 3, STACK_MAX = 20;
+const DROP_COUNT = [0, 3, 2, 1]; // how many of an active one drop gives, by grade
+const GRADE = ['', 'I', 'II', 'III'], GRADE_RARITY = ['', 'common', 'epic', 'legendary'];
+const pct = v => Math.round(v * 100), per = v => +(v * 100).toFixed(2);
+// id, icon, name, notes it lasts (per grade), effect per grade, words, boss that teaches grade I
+const ACTIVE_KINDS = [
+  ['strike', '💥', 'Chef’s Strike', [16, 20, 28], g => ({ every: 4, hits: [2, 4, 8][g] }), f => `Every 4th hit strikes for ${f.hits} extra hits`],
+  ['soup', '🍜', 'Quick Soup', [10, 12, 14], g => ({ regen: [0.03, 0.0375, 0.05][g] }), f => `Each note heals ${per(f.regen)}% of your health`],
+  ['lid', '🛡️', 'Pot Lid', [12, 16, 24], g => ({ block: [0.7, 0.85, 1][g] }), f => `Misses hurt ${pct(f.block)}% less`],
+  ['keen', '👁️', 'Sharp Eye', [16, 20, 28], g => ({ add: [0.6, 1, 1.8][g] }), f => `+${pct(f.add)}% damage`, 'kingsprout'],
+  ['feast', '🍱', 'Big Feast', [16, 20, 24], g => ({ regen: [0.04, 0.04, 0.042][g] }), f => `Each note heals ${per(f.regen)}% of your health`, 'oldcap'],
+  ['drain', '🌊', 'Broth Tide', [16, 20, 28], g => ({ drain: [0.01, 0.018, 0.03][g] }), f => `Each hit heals ${per(f.drain)}%`, 'tidemaw'],
+  ['volley', '🥕', 'Carrot Volley', [18, 24, 30], g => ({ every: 6, hits: [5, 12, 27][g] }), f => `Every 6th hit fires ${f.hits} extra hits`, 'carrotlord'],
+  ['double', '✌️', 'Double Serve', [12, 16, 24], g => ({ add: [1, 1.6, 3][g] }), f => `+${pct(f.add)}% damage`, 'sensei'],
+  ['mirror', '🪞', 'Ice Mirror', [14, 18, 26], g => ({ block: 0.5, back: [2, 5, 12][g] }), f => `Misses hurt half and strike back for ${f.back} hits`, 'icequeen'],
+  ['true', '🎯', 'True Aim', [16, 24, 36], g => ({ aim: 1, add: [0.1, 0.35, 0.8][g] }), f => `Every hit counts as Perfect, +${pct(f.add)}% damage`, 'taffy'],
+  ['echo', '🔔', 'Echo Pan', [16, 20, 28], g => ({ echo: [0.4, 0.9, 2][g] }), f => `Each hit echoes for ${f.echo} extra hits`, 'ovenwraith'],
+  ['party', '🍕', 'Festival Slice', [10, 12, 16], g => ({ add: [0.8, 1.25, 2][g], regen: [0.01, 0.015, 0.02][g] }), f => `+${pct(f.add)}% damage and each note heals ${per(f.regen)}%`, 'starwhale'],
+  ['reckless', '🧪', 'Reckless Tonic', [12, 16, 22], g => ({ add: [1.5, 2.5, 4.5][g], frail: 0.5 }), f => `+${pct(f.add)}% damage, but misses hurt ${pct(f.frail)}% more,`, 'firstchef'],
+  ['shadow', '👟', 'Shadow Step', [14, 18, 26], g => ({ dodge: [0.35, 0.5, 0.7][g] }), f => `${pct(f.dodge)}% chance to dodge a miss’s damage`, 'echobat'],
+  ['rage', '🔥', 'Last Stand', [16, 20, 28], g => ({ rage: [1.5, 2.5, 4][g] }), f => `The more health you lack, the harder you hit (up to +${pct(f.rage)}%)`, 'blademaster'],
+  ['gamble', '🥫', 'Tin Pot Gamble', [12, 14, 16], g => ({ cost: 0.2, regen: [0.035, 0.045, 0.06][g] }), f => `Costs ${pct(f.cost)}% of your health, then each note heals ${per(f.regen)}%`, 'sweetheart'],
+  ['burn', '🌶️', 'Chili Oil', [16, 20, 28], g => ({ burn: [0.4, 1, 2.2][g] }), f => `The foe burns for ${f.burn} hits on every note, hit or miss,`, 'obsidian'],
+  ['flash', '⚡', 'Flash Pepper', [2, 3, 5], g => ({ add: [8, 10, 14][g] }), f => `+${pct(f.add)}% damage, very briefly,`, 'duneegg'],
+  ['coin', '🍯', 'Golden Glaze', [16, 20, 28], g => ({ coin: [1, 3, 8][g] }), f => `Each hit earns ${f.coin} coin${f.coin > 1 ? 's' : ''}`, 'goldcarp'],
+];
+const R_ACTIVES = ACTIVE_KINDS.flatMap(([kind, icon, name, last, fx, text, from]) => [1, 2, 3].map(g => {
+  const e = fx(g - 1), len = last[g - 1];
+  return { id: g > 1 ? kind + g : kind, kind, grade: g, rarity: GRADE_RARITY[g], icon, name: `${name} ${GRADE[g]}`, last: len, fx: e,
+    text: `${text(e)} for ${len} notes`, from: g === 1 ? from || '' : '', starter: g === 1 && ['strike', 'soup', 'lid'].includes(kind) };
+}));
+// id, icon, name, the stats of grade I (grades II and III are 1.8 and 3 times that), boss that teaches grade I, its special trick
+const PASSIVE_KINDS = [
+  ['might', '💪', 'Strong Arms', { atk: 0.1 }, '', g => ({ every: 10, bonus: 2 * g }), g => `every 10th hit: ${2 * g} extra hits`],
+  ['vigor', '❤️', 'Hearty Meals', { hpx: 0.15 }, '', g => ({ perHp: 0.01 * g }), g => `+${g}% damage per 100 max health`],
+  ['hide', '🧱', 'Thick Apron', { def: 15 }, '', g => ({ every: 30, shield: g }), g => `every 30 hits: a shield against ${g} miss${g > 1 ? 'es' : ''}`],
+  ['fortune', '🍀', 'Lucky Whiskers', { luck: 0.2 }, 'taffy', g => ({ chance: 0.07 * g, bonus: 2 }), g => `${7 * g}% chance for 2 extra hits`],
+  ['greed', '🪙', 'Coin Sense', { gold: 0.25 }, 'ovenwraith', g => ({ perGold: 0.03 * g }), g => `+${3 * g}% damage per 1000 gold held`],
+  ['mend', '🌿', 'Green Thumb', { heal: 0.4, regen: 1 }, 'grilldrake', g => ({ high: 0.9, add: 0.15 * g }), g => `+${15 * g}% damage while nearly unhurt`],
+  ['study', '📘', 'Quick Study', { xp: 0.25 }, 'moonmother', g => ({ perCombo: 0.01 * g }), g => `+${g}% damage per 10 combo, no limit`],
+  ['swift', '💨', 'Light Feet', { speed: 0.12, dash: 0.2 }, 'famine', g => ({ every: 8, extend: g }), g => `running actives last longer (+${g} note${g > 1 ? 's' : ''} every 8 hits)`],
+  ['seasoned', '🐾', 'Seasoned Paws', { atk: 0.06, hpx: 0.06, def: 6 }, '', g => ({ add: 0.08 * g }), g => `+${8 * g}% damage`],
+  ['spoon', '🥄', 'Tasting Spoon', { heal: 0.15 }, '', g => ({ heal: 0.0025 * g }), g => `every hit heals ${per(0.0025 * g)}%`],
+  ['stone', '🪨', 'Stone Bowl', { hpx: 0.1 }, '', g => [{ block: 0.07 * g }, { low: 0.25, add: 0.5 * g }], g => `misses hurt ${7 * g}% less; +${50 * g}% damage under a quarter health`],
+  ['finisher', '🍴', 'Finisher’s Fork', { atk: 0.05 }, '', g => ({ under: 0.5, bite: 0.002 * g }), g => `under half health, each hit takes ${per(0.002 * g)}% of what the foe has left`],
+  ['boil', '♨️', 'Slow Boil', { def: 6 }, '', g => ({ every: 12, bite: 0.012 * g }), g => `every 12th hit takes ${per(0.012 * g)}% of what the foe has left`],
+  ['moon', '🌙', 'Patient Moon', { luck: 0.08 }, '', g => ({ comboEvery: 20, bonus: 8 * g }), g => `every 20 combo without a miss: a moon falls for ${8 * g} extra hits`],
+  ['dodge', '🪶', 'Lucky Dodge', { speed: 0.06 }, '', g => ({ dodge: 0.06 * g }), g => `${6 * g}% chance to dodge a miss’s damage`],
+  ['edge', '🔪', 'Sharp Edge', { atk: 0.2, def: -8 }, '', g => ({ chance: 0.06 * g, bonus: 3 }), g => `${6 * g}% chance for 3 extra hits`],
+];
+const STARTER_PASSIVES = ['might', 'vigor', 'hide'];
+const STAT_WORDS = { atk: v => `+${pct(v)}% attack`, hpx: v => `+${pct(v)}% health`, def: v => `${v > 0 ? '+' : ''}${Math.round(v)} guard`, luck: v => `+${pct(v)}% drops`, gold: v => `+${pct(v)}% gold`, heal: v => `+${pct(v)}% healing`, regen: () => 'faster healing while walking', speed: v => `+${pct(v)}% walking speed`, dash: v => `dash ${pct(Math.min(0.6, v))}% sooner`, xp: v => `+${pct(v)}% experience` };
+const R_PASSIVES = PASSIVE_KINDS.flatMap(([kind, icon, name, stats, from, perk, words]) => [1, 2, 3].map(g => {
+  const m = [1, 1.8, 3][g - 1], buff = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, k === 'dash' ? Math.min(0.3, v * m) : Math.round(v * m * 100) / 100]));
+  return { id: g > 1 ? kind + g : kind, kind, grade: g, rarity: GRADE_RARITY[g], icon, name: `${name} ${GRADE[g]}`, buff, perk: [perk(g)].flat().map(r => ({ name, ...r })),
+    text: Object.entries(buff).map(([k, v]) => STAT_WORDS[k](v)).join(', ') + `; ${words(g)}`, from: g === 1 ? from : '', starter: g === 1 && STARTER_PASSIVES.includes(kind) };
+}));
+
+// Every class has a signature trick on top of its mechanic.
+const sig = (name, text, rule) => ({ name, text, rule: { name, ...rule } });
+const R_SIGS = {
+  cleaver: sig('Flurry', 'From 30 combo, each hit adds half a hit', { combo: 30, bonus: 0.5 }),
+  lid: sig('Raised Lid', 'Every 20 hits: a shield against one miss', { every: 20, shield: 1 }),
+  skewer: sig('Pinning Shot', 'Every 15 hits: 3 extra hits', { every: 15, bonus: 3 }),
+  ladle: sig('Warm Broth', '+40% damage while nearly unhurt', { high: 0.9, add: 0.4 }),
+  whisk: sig('Arcane Stir', '+15% damage per active running', { perActive: 0.15 }),
+  paw: sig('Backstab', '10% chance for 2 extra hits', { chance: 0.1, bonus: 2 }),
+  venom: sig('Festering', '+3% damage per 10 combo, no limit', { perCombo: 0.03 }),
+  samurai: sig('Final Cut', '+80% damage to foes under 35%', { under: 0.35, add: 0.8 }),
+  pepper: sig('Big Bang', '8% chance for 4 extra hits', { chance: 0.08, bonus: 4 }),
+  leech: sig('Desperate Sip', 'Under half health: +30% damage and hits heal', { low: 0.5, add: 0.3, heal: 0.008 }),
+  dice: sig('Jackpot', '5% chance for 8 extra hits', { chance: 0.05, bonus: 8 }),
+  jelly: sig('Wobble Bomb', 'Every 25 hits: 5 extra hits', { every: 25, bonus: 5 }),
+  twin: sig('Third Fork', 'From 20 combo, 25% chance for 1.5 extra hits', { combo: 20, chance: 0.25, bonus: 1.5 }),
+  ember: sig('Inferno', 'Every 30 Perfects: 8 extra hits', { perfect: 1, every: 30, bonus: 8 }),
+  soul: sig('Soul Battery', 'Every 10 hits: running actives last 2 notes longer', { every: 10, extend: 2 }),
+  spike: sig('Barbs', 'Misses strike back for 4 hits', { back: 4 }),
+  tempo: sig('Crescendo', 'Perfects from 25 combo: +50% damage', { perfect: 1, combo: 25, add: 0.5 }),
+  reaper: sig('Dusk', '+100% damage to foes under 25%', { under: 0.25, add: 1 }),
+  king: sig('Treasury', '+5% damage per 1000 gold held', { perGold: 0.05 }),
+  legend: sig('Living Legend', 'Every 10 hits: 2 extra hits', { every: 10, bonus: 2 }),
+};
+// Synergies: wear the right things together and get much more than their sum.
+// needs: cls (class in use), pas (passive kinds worn, any grade), loaded (items in the active slots)
+const syn = (id, icon, name, needs, text, ...rules) => ({ id, icon, name, needs, text, rules: rules.map(r => ({ name, ...r })) });
+const R_SYNERGIES = [
+  syn('endless', '♾️', 'Endless Combo', { cls: 'cleaver', pas: ['study'] }, '+5% damage per 10 combo, no limit', { perCombo: 0.05 }),
+  syn('fortress', '🏰', 'Fortress', { cls: 'lid', pas: ['hide'] }, 'Misses hurt 40% less, and a shield every 15 hits', { block: 0.4 }, { every: 15, shield: 1 }),
+  syn('lucky', '🌠', 'Lucky Shot', { cls: 'skewer', pas: ['fortune'] }, '20% chance for 5 extra hits', { chance: 0.2, bonus: 5 }),
+  syn('holy', '😇', 'Holy Broth', { cls: 'ladle', pas: ['mend'] }, 'Perfects heal, +60% damage while nearly unhurt', { perfect: 1, heal: 0.004 }, { high: 0.9, add: 0.6 }),
+  syn('clock', '⏱️', 'Overclock', { cls: 'whisk', pas: ['swift'] }, 'Actives last far longer, +10% damage per running active', { every: 6, extend: 2 }, { perActive: 0.1 }),
+  syn('ghost', '👤', 'Ghost Step', { cls: 'paw', pas: ['fortune'] }, 'Misses hurt 30% less, 15% chance for 3 extra hits', { block: 0.3 }, { chance: 0.15, bonus: 3 }),
+  syn('plague', '☣️', 'Plague', { cls: 'venom', pas: ['study'] }, '+6% damage per 10 combo, no limit', { perCombo: 0.06 }),
+  syn('onecut', '⚡', 'One Cut', { cls: 'samurai', pas: ['might'] }, '+100% damage to foes under half health', { under: 0.5, add: 1 }),
+  syn('artillery', '💣', 'Artillery', { cls: 'pepper', pas: ['might'] }, 'Every 12 hits: 8 extra hits', { every: 12, bonus: 8 }),
+  syn('feast', '🧛', 'Blood Feast', { cls: 'leech', pas: ['vigor'] }, 'Hits heal, +3% damage per 100 max health', { heal: 0.004 }, { perHp: 0.03 }),
+  syn('roller', '🎰', 'High Roller', { cls: 'dice', pas: ['greed'] }, '10% chance for 10 extra hits', { chance: 0.1, bonus: 10 }),
+  syn('giant', '🍮', 'Giant Jelly', { cls: 'jelly', pas: ['vigor'] }, '+4% damage per 100 max health', { perHp: 0.04 }),
+  syn('blur', '🌪️', 'Blur', { cls: 'twin', pas: ['swift'] }, '35% chance for 1.5 extra hits', { chance: 0.35, bonus: 1.5 }),
+  syn('nova', '🌟', 'Supernova', { cls: 'ember', pas: ['might'] }, 'Every 20 hits: 10 extra hits', { every: 20, bonus: 10 }),
+  syn('engine', '🔋', 'Soul Engine', { cls: 'soul', pas: ['swift'] }, 'Running actives last 2 notes longer every 6 hits', { every: 6, extend: 2 }),
+  syn('porcupine', '🦔', 'Porcupine', { cls: 'spike', pas: ['hide'] }, 'Misses strike back for 10 hits and hurt less', { back: 10, block: 0.25 }),
+  syn('symphony', '🎻', 'Symphony', { cls: 'tempo', pas: ['study'] }, 'Perfects: +5% damage per 10 combo, no limit', { perfect: 1, perCombo: 0.05 }),
+  syn('door', '💀', 'Death’s Door', { cls: 'reaper', pas: ['might'] }, 'Foes under 15% fall at once', { under: 0.15, execute: 1 }),
+  syn('empire', '🏦', 'Golden Empire', { cls: 'king', pas: ['greed'] }, '+20% damage per 1000 gold held (up to +400%)', { perGold: 0.2 }),
+  syn('saga', '📜', 'Saga', { cls: 'legend', pas: ['might'] }, '+75% damage', { add: 0.75 }),
+  syn('arsenal', '🧰', 'Arsenal', { loaded: 30 }, '30 items loaded in your active slots: +25% damage', { add: 0.25 }),
+  syn('full', '🏛️', 'Full Arsenal', { loaded: 60 }, 'All three stacks full (60 items): another +75% damage', { add: 0.75 }),
+  syn('iron', '🫀', 'Iron Body', { pas: ['vigor', 'hide', 'mend'] }, 'Once per battle, get back up with half health', { revive: 0.5 }),
+  syn('glass', '🍷', 'Glass Cannon', { pas: ['might', 'fortune', 'study'] }, '+60% damage', { add: 0.6 }),
+];
+
+// What monsters of the further lands can do.
+const R_ABILITIES = {
+  plated: { icon: '🪨', name: 'Plated', text: 'Hits do half until your combo reaches 10' },
+  mending: { icon: '💚', name: 'Mending', text: 'Heals itself as the fight goes on' },
+  fury: { icon: '😡', name: 'Fury', text: 'Misses hurt more the longer it lasts' },
+  ward: { icon: '🔰', name: 'Ward', text: 'Now and then only Perfects get through' },
+  bleed: { icon: '🩸', name: 'Bleed', text: 'A miss keeps hurting for 10 notes' },
+  sapper: { icon: '🕳️', name: 'Sapper', text: 'A miss cuts 4 notes off your running actives' },
+  quick: { icon: '⏩', name: 'Quick', text: 'Notes fall faster' },
+  mist: { icon: '🌫️', name: 'Mist', text: 'Notes appear late' },
+};
+// Fruit on the trees around the world. Touch a ripe tree to eat one; it grows back.
+const R_FRUITS = [
+  { id: 'apple', icon: '🍎', name: 'Crisp Apple', text: 'Heals 60% of your health' },
+  { id: 'banana', icon: '🍌', name: 'Zoom Banana', text: 'Walk 50% faster for 40 seconds' },
+  { id: 'chili', icon: '🌶️', name: 'Fire Chili', text: '+60% damage in your next battle' },
+  { id: 'coconut', icon: '🥥', name: 'Shell Coconut', text: 'Blocks 8 misses in your next battle' },
+  { id: 'peach', icon: '🍑', name: 'Spirit Peach', text: 'Get back up once in your next battle' },
+  { id: 'grape', icon: '🍇', name: 'Lucky Grapes', text: 'Much better drops from your next battle' },
+  { id: 'cherry', icon: '🍒', name: 'Golden Cherry', text: 'A purse of gold' },
+  { id: 'melon', icon: '🍈', name: 'Wise Melon', text: 'A big bite of experience' },
+  { id: 'star', icon: '⭐', name: 'Starfruit', text: 'Echoes: every hit strikes once more in your next battle' },
+];
+
 // Items -------------------------------------------------------------
 const R_ITEMS = {};
 const item = o => (R_ITEMS[o.id] = o);
@@ -151,7 +290,7 @@ item({ id: 'bloodtear', kind: 'material', name: 'Blood Tear', icon: '🔻', rari
 
 // People. role: shop, forge, potion, healer, elder, quest, black
 const R_NPCS = [
-  { id: 'elder', region: 'town', role: 'elder', name: 'Elder Miso', col: '#d9d0c0', line: 'The pantry spirits have run wild. Walk up to a monster to fight it, and keep the beat. Walls with a hairline crack hide things.' },
+  { id: 'elder', region: 'town', role: 'elder', name: 'Elder Miso', col: '#d9d0c0', line: 'The pantry spirits have run wild. Go wherever you like, but far lands bite. Change your gear at a Station and your class at a Class Chest; every land has both. Monsters wait where they are: walk up and choose Fight when you want to, then keep the beat. Walls with a hairline crack hide things.' },
   { id: 'shop', region: 'town', role: 'shop', name: 'Grocer Bean', col: '#f2a65a', line: 'Everything a young chef needs.' },
   { id: 'forge', region: 'town', role: 'forge', name: 'Smith Anko', col: '#8a8f9c', line: 'Bring me cores and materials and I will raise your class.' },
   { id: 'potion', region: 'town', role: 'potion', name: 'Brewer Yuzu', col: '#f2d85a', line: 'Sip before you regret it.' },
@@ -162,4 +301,4 @@ const R_NPCS = [
     ['grill', 'Charcoal Gen', '#6b4a45'], ['grill', 'Fire Dancer Aka', '#e8604a'], ['moon', 'Astronomer Tsuki', '#b9a4ff'], ['moon', 'Sailor Hoshi', '#7d8fd1'], ['larder', 'The Last Cook', '#8a6ab8'], ['larder', 'Archivist Kome', '#c8c0a8'],
   ].map(([region, name, col], i) => ({ id: 'q' + i, region, role: 'quest', name, col, quest: i })),
 ];
-if (typeof module !== 'undefined') module.exports = { R_REGIONS, R_MOBS, R_BOSSES, R_CLASSES, R_EVOLVE, R_RELICS, R_ITEMS, R_NPCS };
+if (typeof module !== 'undefined') module.exports = { R_REGIONS, R_MOBS, R_BOSSES, R_CLASSES, R_EVOLVE, R_RELICS, R_ITEMS, R_NPCS, R_ACTIVES, R_PASSIVES, R_SIGS, R_SYNERGIES, R_ABILITIES, R_FRUITS, ACTIVE_MAX, PASSIVE_MAX, STACK_MAX, DROP_COUNT };

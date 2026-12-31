@@ -41,13 +41,26 @@ Upload **all** the files, then reload the page. `soundworker.js` is no longer us
 ## Saves
 Progress is stored in each browser, so every player has their own save. Clearing site data erases it.
 
+## Themes
+
+**Settings → Theme** changes the look of the whole game. **Cozy** is the cats and bright colours. **Neon Midnight**, **Daylight Gallery** and **Noir Deco** use their own colours and type, plain panels, and figures and crystal shapes in place of cats and cartoon monsters. The page reloads when you pick one.
+
 ## RPG mode
 
 The **RPG** button on the home screen opens a top-down world. It has its own save, gold and levels.
 
 - **Walk**: W A S D or arrows. **Dash**: Space. **Talk or use**: E. **Menu**: Esc, Tab or ☰. **Map**: M. Keys can be changed in the menu. On a phone, drag to walk.
-- **Battles**: go near a monster. A short piece of music plays with its notes (D F J K), and repeats until the monster falls or you do. The difficulty is the one picked on the home screen.
-- **World**: Spoonhaven and 11 lands, each with a level needed to enter. 33 monsters, 19 bosses (8 hidden), 20 classes with 5 tiers, 12 relics, shops, quests, and a day and night cycle with special moons.
+- **Battles**: monsters stay where they are. Walk up to one and press **E** (or tap **Fight**) when you want to fight. Its notes play on D F J K. The difficulty is the one picked on the home screen.
+- **Songs**: a monster's first song is 80 seconds and a boss's is 120. Each time the foe outlasts it, the next is longer: ×1.2 for monsters, ×1.4 for bosses. The battle ends as soon as the foe falls.
+- **Actives**: 3 slots, used with **1 2 3** or the on-screen buttons. A slot holds up to 20 of one item and each use spends one. Every active lasts a number of notes, has no cooldown, and each press adds time. 19 kinds in 3 grades. Monsters drop them, and Brewer Yuzu sells grade I of the ones you have unlocked.
+- **Passives**: 3 slots. They add stats and a special trick. 16 kinds in 3 grades.
+- **Synergies**: the right class with the right passives, or full active stacks, give large bonuses. All are listed under **Menu → Skills**.
+- **Safe points**: every land has a **Station** and a **Class Chest** near its crossroads, with no monsters close by. Gear, relics, actives and passives can only be changed at a Station.
+- **Classes**: free at their statue. The Class Chest keeps 3 of them (one in use) and lets you switch. A 4th slot costs 500 coins, and each after that 1.1 times more. A class you remove keeps its tier if you take it again.
+- **Far lands**: monsters there are far stronger, have abilities (shown before the fight) and drop more, with better odds of rare items.
+- **Fruit trees**: touch a ripe one to eat its fruit. It grows back after a while.
+- **World**: Whisker Market and 11 lands, with no level limits. The level shown for a land is how strong its monsters are. 33 monsters, 19 bosses (8 hidden), 20 classes with 5 tiers, 12 relics, shops, quests, and a day and night cycle with special moons.
+- **Ferries**: every land from Sardine Shore onward has a boat at its crossroads that takes you back to any earlier land.
 - **Secrets**: a wall with a thin crack can be walked through.
 
 Files: `rpgdata.js` (everything in the world), `rpgcore.js` (map and rules), `rpg.js` (walking, menus, battles).

@@ -158,8 +158,7 @@ function reply(what) {
   if (what === 'code') {
     if (lv < FRIEND_NEEDED) return say(`A code? Maybe, when we are better friends. Cook for me a few more times. (friendship ${lv}/${FRIEND_NEEDED})`);
     if (save.gifts.includes(c.id)) return say(fill('You already used my code. I hope you like the present! {s}!', c));
-    const code = codeOf(save, c.id); persist();
-    say(`Only for you: <b style="white-space:nowrap">${arrows(code)}</b><br>Put it in Settings → Secret code.`);
+    say(`Only for you: <b style="white-space:nowrap">${arrows(GIFTS[c.id].code)}</b><br>Put it in Settings → Secret code.`);
   } else if (what === 'how') {
     const h = save.hungry[c.id];
     say(h ? fill(p.hungry, c) + ` I keep thinking about ${DISHES.find(d => d.id === h.dish).name.toLowerCase()}.` : fill(lv >= 2 ? p.close : p.fine, c));

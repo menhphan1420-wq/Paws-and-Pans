@@ -63,18 +63,34 @@ function glowNote(cx, y, w, c) {
   for (const [grow, a] of [[8, '33'], [4, '55']]) box(cx - w / 2 - grow, y - 16 - grow, w + grow * 2, 30 + grow * 2, 18, c + a, 0);
   g.restore();
 }
-// glowing screen edges from 10 combo, rainbow from 50; red flash and on a miss
+// glowing screen edges from 10 combo, rainbow from 50; red flash and on a miss.
+// Two layers laid over the canvas: the browser only touches them when the colour changes.
+let auraEl = null, auraKey = '';
+function setAura(glow, turned, wide) {
+  if (!auraEl) {
+    auraEl = document.createElement('div'); auraEl.id = 'aura';
+    auraEl.innerHTML = '<i></i><i></i>';
+    document.getElementById('c').after(auraEl);
+  }
+  const key = glow ? [glow[0], glow[1], turned, wide].join() : '';
+  if (key === auraKey) return;
+  auraKey = key;
+  auraEl.hidden = !glow;
+  if (!glow) return;
+  const [c, a] = glow, color = themeColor(c);
+  [...auraEl.children].forEach((el, i) => {
+    const side = turned ? (i ? 'bottom' : 'top') : i ? 'right' : 'left', inward = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }[side];
+    el.style.cssText = `position:absolute;${side}:0;${turned ? `left:0;right:0;height:${wide}px` : `top:0;bottom:0;width:${wide}px`};background:linear-gradient(to ${inward},${color}${a},${color}55 25%,${color}00)`;
+  });
+}
 function drawAura(W, H, combo, ms, beat, hurtFor) {
-  if (!fxOn()) return;
-  const edge = (c, a) => {
-    // flat bands fading inward: a smooth gradient costs far more on a slow computer
-    const solid = g.globalAlpha, full = parseInt(a, 16) / 255;
-    g.fillStyle = c;
-    for (let k = 0; k < 7; k++) { g.globalAlpha = solid * full * ((7 - k) / 7) ** 1.6; g.fillRect(k * 8, 0, 8, H); g.fillRect(W - k * 8 - 8, 0, 8, H); }
-    g.globalAlpha = solid;
-  };
-  if (combo >= 10 && MODE.extras) edge(combo >= 50 ? COL[Math.floor(ms / 160) % 4] : COL[1], beat > 0.4 ? '99' : '55');
-  if (hurtFor < 260) edge('#ff3048', 'cc');
+  let glow = null;
+  if (fxOn()) {
+    if (hurtFor < 260) glow = ['#ff3048', 'cc'];
+    else if (combo >= 10 && MODE.extras) glow = [combo >= 50 ? COL[Math.floor(ms / 160) % 4] : COL[1], beat > 0.4 ? '99' : '55'];
+  }
+  const m = g.getTransform(), turned = m.a === 0;
+  setAura(glow, turned, Math.round(56 * (turned ? Math.abs(m.b) : m.a) / pixels()));
 }
 
 // ---- calibration: clicks at a steady tempo, the player taps along ----
