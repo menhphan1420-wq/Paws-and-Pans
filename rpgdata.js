@@ -58,29 +58,30 @@ const R_BOSSES = [
   boss('firstchef', 'larder', 'Ghost of the First Chef', 'toast', '#e8e0ff', 'Every trick at once', { tough: 1.3, soft: 0.8, heal: 0.6, rage: 1.2 }, true),
 ];
 
-// Classes: a battle mechanic and five tiers. Tier numbers grow between `lo` (tier 1) and `hi` (tier 5).
-const cls = (id, icon, mech, lo, hi, text, tiers, learn) => ({ id, icon, mech, lo, hi, text, tiers, learn });
+// Classes: a battle style (classes.js) and five tiers.
+const coven = () => typeof COVEN === 'object' ? { covenText } : require('./classes.js');
+const cls = (id, icon, mech, tiers, learn) => ({ id, icon, mech, text: v => coven().covenText(mech, v), tiers, learn });
 const R_CLASSES = [
-  cls('cleaver', '🔪', 'combo', { step: 4, max: 4 }, { step: 7, max: 9 }, v => `Every 10 combo adds ${v.step}% damage, up to ${v.step * v.max}%.`, ['Combo Cleaver', 'Twin Cleavers', 'Ocean Cleaver', 'Dragon Cleaver', 'Starfall Cleaver'], { level: 1, gold: 0 }),
-  cls('lid', '🛡️', 'guard', { step: 2, max: 30 }, { step: 3.5, max: 60 }, v => `Notes build up to ${v.max}% guard. A miss spends it.`, ['Lid Guard', 'Flame Lid', 'Iron Lid', 'Obsidian Lid', 'Wall of a Thousand Lids'], { level: 1, gold: 100 }),
-  cls('skewer', '🏹', 'bow', { hits: 2 }, { hits: 6 }, v => `Every 20 notes looses a volley worth ${v.hits} hits.`, ['Skewer Bow', 'Wind Skewers', 'Storm Skewers', 'Dragon Skewers', 'Great Skewer Bow'], { level: 3, gold: 200 }),
-  cls('ladle', '🍲', 'priest', { need: 22, heal: 3 }, { need: 14, heal: 6 }, v => `Every ${v.need} Perfects heals ${v.heal}%.`, ['Soup Ladle', 'Priest Ladle', 'Saint Ladle', 'Broth Oracle', 'Hands of Broth'], { level: 4, gold: 250 }),
-  cls('whisk', '🥢', 'focus', { need: 9, hits: 1.2 }, { need: 6, hits: 3 }, v => `${v.need} Perfects release a burst worth ${v.hits} hits.`, ['Focus Whisk', 'Apprentice Whisk', 'Sage Whisk', 'Archmage Whisk', 'Time Whisk'], { level: 6, gold: 400 }),
-  cls('paw', '🥷', 'ninja', { chance: 1.5 }, { chance: 4 }, v => `${v.chance}% chance per note to ready a dodge.`, ['Shadow Paw', 'Smoke Paw', 'Dusk Paw', 'Phantom Paw', 'Vanishing Paw'], { level: 8, gold: 500 }),
-  cls('venom', '🐍', 'venom', { each: 0.04, max: 6 }, { each: 0.06, max: 12 }, v => `Perfects stack venom: each note also deals up to ${Math.round(v.each * v.max * 100)}% of a hit.`, ['Venom Fork', 'Toxic Fork', 'Viper Fork', 'Basilisk Fork', 'Plague of Forks'], { level: 9, gold: 600 }),
-  cls('samurai', '🗡️', 'samurai', { cap: 6, each: 0.3 }, { cap: 14, each: 0.6 }, v => `Long notes give charges (max ${v.cap}); your next tap spends them.`, ['Sushi Samurai', 'Night Samurai', 'Ronin Itamae', 'Shogun Itamae', 'Eternal Itamae'], { level: 14, gold: 900 }),
-  cls('pepper', '🌶', 'gunner', { load: 1, hit: 0.8 }, { load: 3, hit: 1.3 }, v => `Every 12 notes loads ${v.load} pepper(s); Perfects fire them.`, ['Pepper Popper', 'Twin Poppers', 'Revolver Grinder', 'Cannon Grinder', 'Grand Grinder'], { level: 10, gold: 700 }),
-  cls('leech', '🧛', 'leech', { share: 0.15 }, { share: 0.45 }, v => `Each Perfect heals ${v.share}% of your health.`, ['Sip Straw', 'Thirsty Straw', 'Crimson Straw', 'Night Straw', 'Elder Straw'], { level: 12, gold: 800 }),
-  cls('dice', '🎲', 'crit', { chance: 6, hit: 1 }, { chance: 14, hit: 2 }, v => `${v.chance}% chance for ${v.hit + 1}× damage.`, ['Lucky Ladle', 'Loaded Ladle', 'Jackpot Ladle', 'Fortune Ladle', 'Fate Ladle'], { level: 13, gold: 900 }),
-  cls('jelly', '🍮', 'jelly', { step: 0.5, max: 12 }, { step: 1.6, max: 40 }, v => `Each note softens the foe: up to +${v.max}% damage.`, ['Jelly Chef', 'Grape Jelly Chef', 'Melon Jelly Chef', 'Royal Jelly Chef', 'King of Jellies'], { level: 16, gold: 1000 }),
-  cls('twin', '🍴', 'dual', { chance: 10 }, { chance: 30 }, v => `${v.chance}% chance for a second strike.`, ['Two Forks', 'Swift Forks', 'Gale Forks', 'Tempest Forks', 'Thousand Forks'], { level: 18, gold: 1400 }),
-  cls('ember', '🔥', 'ember', { add: 20 }, { add: 60 }, v => `10 Perfects set the foe alight: +${v.add}% for 12 notes.`, ['Ember Apron', 'Ember Oven', 'Blaze Oven', 'Comet Oven', 'Sun Oven'], { level: 22, gold: 1800 }),
-  cls('soul', '👻', 'harvest', { chance: 8, cap: 10 }, { chance: 18, cap: 25 }, v => `Notes may drop souls (max ${v.cap}); long notes eat them.`, ['Harvest Peel', 'Void Peel', 'Reaping Peel', 'Hollow Peel', 'Devourer’s Peel'], { level: 24, gold: 2000 }),
-  cls('spike', '🌵', 'counter', { hits: 2 }, { hits: 6 }, v => `After a miss, your next hit strikes back for ${v.hits} extra hits.`, ['Prickly Apron', 'Thorned Apron', 'Bramble Apron', 'Briar Apron', 'Apron of Spite'], { level: 20, gold: 1500 }),
-  cls('tempo', '🎼', 'tempo', { need: 6, step: 4, max: 5 }, { need: 6, step: 9, max: 8 }, v => `Every ${v.need} Perfects in a row: +${v.step}% damage, up to ${v.step * v.max}%.`, ['Tempo Whisk', 'Allegro Whisk', 'Vivace Whisk', 'Presto Whisk', 'Maestro Whisk'], { level: 27, gold: 2500 }),
-  cls('reaper', '🌙', 'reaper', { at: 8 }, { at: 18 }, v => `Foes under ${v.at}% health fall at once (bosses: half that).`, ['Crescent Blade', 'Half Moon Blade', 'Eclipse Blade', 'Blood Moon Blade', 'Last Supper'], { level: 32, gold: 3500 }),
-  cls('king', '👑', 'king', { coins: 3 }, { coins: 12 }, v => `Every 25 notes earns ${v.coins} gold.`, ['Stall King', 'Market King', 'Trade Prince', 'Feast Emperor', 'Lord of the Feast'], { level: 11, gold: 1200 }),
-  cls('legend', '⭐', 'legend', { add: 8, heal: 0.1 }, { add: 22, heal: 0.3 }, v => `+${v.add}% damage and Perfects heal ${v.heal}%.`, ['Apprentice Legend', 'Rising Legend', 'Kitchen Legend', 'Mythic Chef', 'Legend of Paws'], { level: 38, gold: 8000 }),
+  cls('cleaver', '🔪', 'combo', ['Combo Cleaver', 'Twin Cleavers', 'Ocean Cleaver', 'Dragon Cleaver', 'Starfall Cleaver'], { level: 1, gold: 0 }),
+  cls('lid', '🛡️', 'guard', ['Lid Guard', 'Flame Lid', 'Iron Lid', 'Obsidian Lid', 'Wall of a Thousand Lids'], { level: 1, gold: 100 }),
+  cls('skewer', '🏹', 'bow', ['Skewer Bow', 'Wind Skewers', 'Storm Skewers', 'Dragon Skewers', 'Great Skewer Bow'], { level: 3, gold: 200 }),
+  cls('ladle', '🍲', 'priest', ['Soup Ladle', 'Priest Ladle', 'Saint Ladle', 'Broth Oracle', 'Hands of Broth'], { level: 4, gold: 250 }),
+  cls('whisk', '🥢', 'focus', ['Focus Whisk', 'Apprentice Whisk', 'Sage Whisk', 'Archmage Whisk', 'Time Whisk'], { level: 6, gold: 400 }),
+  cls('paw', '🥷', 'ninja', ['Shadow Paw', 'Smoke Paw', 'Dusk Paw', 'Phantom Paw', 'Vanishing Paw'], { level: 8, gold: 500 }),
+  cls('venom', '🐍', 'venom', ['Venom Fork', 'Toxic Fork', 'Viper Fork', 'Basilisk Fork', 'Plague of Forks'], { level: 9, gold: 600 }),
+  cls('samurai', '🗡️', 'samurai', ['Sushi Samurai', 'Night Samurai', 'Ronin Itamae', 'Shogun Itamae', 'Eternal Itamae'], { level: 14, gold: 900 }),
+  cls('pepper', '🌶', 'gunner', ['Pepper Popper', 'Twin Poppers', 'Revolver Grinder', 'Cannon Grinder', 'Grand Grinder'], { level: 10, gold: 700 }),
+  cls('leech', '🧛', 'leech', ['Sip Straw', 'Thirsty Straw', 'Crimson Straw', 'Night Straw', 'Elder Straw'], { level: 12, gold: 800 }),
+  cls('dice', '🎲', 'crit', ['Lucky Ladle', 'Loaded Ladle', 'Jackpot Ladle', 'Fortune Ladle', 'Fate Ladle'], { level: 13, gold: 900 }),
+  cls('jelly', '🍮', 'jelly', ['Jelly Chef', 'Grape Jelly Chef', 'Melon Jelly Chef', 'Royal Jelly Chef', 'King of Jellies'], { level: 16, gold: 1000 }),
+  cls('twin', '🍴', 'dual', ['Two Forks', 'Swift Forks', 'Gale Forks', 'Tempest Forks', 'Thousand Forks'], { level: 18, gold: 1400 }),
+  cls('ember', '🔥', 'ember', ['Ember Apron', 'Ember Oven', 'Blaze Oven', 'Comet Oven', 'Sun Oven'], { level: 22, gold: 1800 }),
+  cls('soul', '👻', 'harvest', ['Harvest Peel', 'Void Peel', 'Reaping Peel', 'Hollow Peel', 'Devourer’s Peel'], { level: 24, gold: 2000 }),
+  cls('spike', '🌵', 'counter', ['Prickly Apron', 'Thorned Apron', 'Bramble Apron', 'Briar Apron', 'Apron of Spite'], { level: 20, gold: 1500 }),
+  cls('tempo', '🎼', 'tempo', ['Tempo Whisk', 'Allegro Whisk', 'Vivace Whisk', 'Presto Whisk', 'Maestro Whisk'], { level: 27, gold: 2500 }),
+  cls('reaper', '🌙', 'reaper', ['Crescent Blade', 'Half Moon Blade', 'Eclipse Blade', 'Blood Moon Blade', 'Last Supper'], { level: 32, gold: 3500 }),
+  cls('king', '👑', 'king', ['Stall King', 'Market King', 'Trade Prince', 'Feast Emperor', 'Lord of the Feast'], { level: 11, gold: 1200 }),
+  cls('legend', '⭐', 'legend', ['Apprentice Legend', 'Rising Legend', 'Kitchen Legend', 'Mythic Chef', 'Legend of Paws'], { level: 38, gold: 8000 }),
 ];
 // what tier 2, 3, 4 and 5 ask for: your level, gold, a core of that tier and monster materials
 const R_EVOLVE = [{ level: 8, gold: 300, core: 'core2', mats: 5 }, { level: 16, gold: 1200, core: 'core3', mats: 10 }, { level: 28, gold: 4000, core: 'core4', mats: 15 }, { level: 40, gold: 12000, core: 'core5', mats: 20 }];
@@ -157,30 +158,11 @@ const R_PASSIVES = PASSIVE_KINDS.flatMap(([kind, icon, name, stats, from, perk, 
     text: Object.entries(buff).map(([k, v]) => STAT_WORDS[k](v)).join(', ') + `; ${words(g)}`, from: g === 1 ? from : '', starter: g === 1 && STARTER_PASSIVES.includes(kind) };
 }));
 
-// Every class has a signature trick on top of its mechanic.
-const sig = (name, text, rule) => ({ name, text, rule: { name, ...rule } });
-const R_SIGS = {
-  cleaver: sig('Flurry', 'From 30 combo, each hit adds half a hit', { combo: 30, bonus: 0.5 }),
-  lid: sig('Raised Lid', 'Every 20 hits: a shield against one miss', { every: 20, shield: 1 }),
-  skewer: sig('Pinning Shot', 'Every 15 hits: 3 extra hits', { every: 15, bonus: 3 }),
-  ladle: sig('Warm Broth', '+40% damage while nearly unhurt', { high: 0.9, add: 0.4 }),
-  whisk: sig('Arcane Stir', '+15% damage per active running', { perActive: 0.15 }),
-  paw: sig('Backstab', '10% chance for 2 extra hits', { chance: 0.1, bonus: 2 }),
-  venom: sig('Festering', '+3% damage per 10 combo, no limit', { perCombo: 0.03 }),
-  samurai: sig('Final Cut', '+80% damage to foes under 35%', { under: 0.35, add: 0.8 }),
-  pepper: sig('Big Bang', '8% chance for 4 extra hits', { chance: 0.08, bonus: 4 }),
-  leech: sig('Desperate Sip', 'Under half health: +30% damage and hits heal', { low: 0.5, add: 0.3, heal: 0.008 }),
-  dice: sig('Jackpot', '5% chance for 8 extra hits', { chance: 0.05, bonus: 8 }),
-  jelly: sig('Wobble Bomb', 'Every 25 hits: 5 extra hits', { every: 25, bonus: 5 }),
-  twin: sig('Third Fork', 'From 20 combo, 25% chance for 1.5 extra hits', { combo: 20, chance: 0.25, bonus: 1.5 }),
-  ember: sig('Inferno', 'Every 30 Perfects: 8 extra hits', { perfect: 1, every: 30, bonus: 8 }),
-  soul: sig('Soul Battery', 'Every 10 hits: running actives last 2 notes longer', { every: 10, extend: 2 }),
-  spike: sig('Barbs', 'Misses strike back for 4 hits', { back: 4 }),
-  tempo: sig('Crescendo', 'Perfects from 25 combo: +50% damage', { perfect: 1, combo: 25, add: 0.5 }),
-  reaper: sig('Dusk', '+100% damage to foes under 25%', { under: 0.25, add: 1 }),
-  king: sig('Treasury', '+5% damage per 1000 gold held', { perGold: 0.05 }),
-  legend: sig('Living Legend', 'Every 10 hits: 2 extra hits', { every: 10, bonus: 2 }),
-};
+// The name of each class's final art, which its fifth tier brings.
+const sig = (name, text) => ({ name, text, rule: null });
+const R_SIGS = Object.fromEntries(Object.entries({ cleaver: 'Starfall Spin', lid: 'Thousand Walls', skewer: 'Skewer Storm', ladle: "Heaven's Ladle", whisk: 'Time Flame', paw: 'Vanishing Act', venom: 'Full Bloom', samurai: 'Eternal Edge',
+  pepper: 'Split Shot', leech: 'Crimson Tide', dice: 'Wish Come True', jelly: 'Underworld Wobble', twin: 'Eclipse', ember: 'Sunfire', soul: 'Devour', spike: 'Anchor Fury', tempo: 'Endless Rage', reaper: 'Last Rites', king: 'Royal Guard', legend: 'Seven-fold' })
+  .map(([id, name]) => [id, sig(name, 'the art of tier 5')]));
 // Synergies: wear the right things together and get much more than their sum.
 // needs: cls (class in use), pas (passive kinds worn, any grade), loaded (items in the active slots)
 const syn = (id, icon, name, needs, text, ...rules) => ({ id, icon, name, needs, text, rules: rules.map(r => ({ name, ...r })) });

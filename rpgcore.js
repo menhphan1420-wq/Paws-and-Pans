@@ -377,12 +377,8 @@ function equip(h, id) {
   return true;
 }
 const classInfo = id => RPG.R_CLASSES.find(c => c.id === id);
-// the mechanic's numbers at a tier, somewhere between the first and the last
-function classValues(c, tier) {
-  const out = {};
-  for (const k in c.lo) { const v = c.lo[k] + (c.hi[k] - c.lo[k]) * (tier - 1) / 4; out[k] = Number.isInteger(c.lo[k]) && Number.isInteger(c.hi[k]) ? Math.round(v) : Math.round(v * 100) / 100; }
-  return out;
-}
+// the style's numbers at a tier
+const classValues = (c, tier) => (typeof covenValues === 'function' ? covenValues : require('./classes.js').covenValues)(c.mech, tier);
 // The Class Chest holds the classes you keep: one in use, the others waiting.
 const RACK_BASE = 3, SLOT_PRICE = 500;
 const slotCost = h => Math.round(SLOT_PRICE * 1.1 ** (h.slots - RACK_BASE));

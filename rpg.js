@@ -266,7 +266,7 @@ function rpgDraw(ms) {
   list.push({ y: h.y, me: true });
   list.sort((a, b) => a.y - b.y);
   // each character is painted once and then copied; walking and breathing just move the copy
-  const hero = () => sprite('hero|' + S, S * 2.4, S * 2.4, S * 1.2, S * 1.9, dpr, () => chef(0, 0, S / 82, { kind: 'knife' }));
+  const hero = () => sprite(`hero|${S}|${h.cls}|${h.classes[h.cls]}`, S * 2.4, S * 2.4, S * 1.2, S * 1.9, dpr, () => chef(0, 0, S / 82, { kind: 'knife' }));
   for (const e of list) {
     if (e.me) {
       const hop = bobs * Math.abs(Math.sin(rpg.step * 9)) * S * 0.06;
@@ -411,7 +411,7 @@ function rpgPaint() {
     const c = classInfo(rpg.who), v = classValues(c, 1);
     head = `${c.icon} Statue of the ${c.tiers[0]}`;
     const own = h.classes[c.id], trick = R_SIGS[c.id];
-    body = `<p>${c.text(classValues(c, own || 1))}</p><p>✨ <b>${trick.name}</b>: ${trick.text}.</p>` +
+    body = `<p style="text-align:center">${classPic(c.id, own || 1, 130)} ${(own || 1) < 5 ? '→ ' + classPic(c.id, 5, 130) : ''}</p><p>${c.text(classValues(c, own || 1))}</p><p>✨ <b>${trick.name}</b> (tier 5): ${COVEN[c.mech].lines[4](classValues(c, 5))}</p>` +
       R_SYNERGIES.filter(y => y.needs.cls === c.id).map(y => `<p>🔗 <b>${y.name}</b> with ${y.needs.pas.map(k => R_PASSIVES.find(p => p.kind === k).name.replace(/ I$/, '')).join(' + ')}: ${y.text}.</p>`).join('') +
       `<p><small>Tiers: ${c.tiers.join(' → ')}${own ? ' · you are tier ' + own : ''}</small></p><p>${h.cls === c.id ? '<b>✓ This is your class now.</b>' : h.rack.includes(c.id) || h.rack.length < h.slots ? rpgBtn('learn', 'Become this class (free)') : rpgBtn('swap', 'Take it in place of your ' + classInfo(h.cls).tiers[h.classes[h.cls] - 1])}</p>` +
       `<p><small>Class Chest: ${h.rack.length}/${h.slots} slots used${h.rack.includes(c.id) || h.rack.length < h.slots ? '' : '. It is full. A replaced class keeps its tier if you take it again'}.</small></p>`;
@@ -419,7 +419,7 @@ function rpgPaint() {
     head = '🗄 Class Chest';
     body = `<p><small>One class is in use. The others wait here.</small></p><h3>${h.rack.length} / ${h.slots} slots</h3>` + h.rack.map(id => {
       const c = classInfo(id), tier = h.classes[id], on = h.cls === id;
-      return rpgRow(c.icon, `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))} ✨ ${R_SIGS[id].text}`, on ? '<b>In use</b>' : `<span class="rbtns">${rpgBtn('use:' + id, 'Use')}${rpgBtn('drop:' + id, rpg.sure === id ? 'Sure?' : 'Remove')}</span>`, on ? 'rare' : '');
+      return rpgRow(classPic(id, tier), `${c.tiers[tier - 1]} · tier ${tier}`, c.text(classValues(c, tier)), on ? '<b>In use</b>' : `<span class="rbtns">${rpgBtn('use:' + id, 'Use')}${rpgBtn('drop:' + id, rpg.sure === id ? 'Sure?' : 'Remove')}</span>`, on ? 'rare' : '');
     }).join('') + (h.rack.length < h.slots ? '<p><small>There is room. Visit a statue to add a class.</small></p>' : '') +
       (h.slots < R_CLASSES.length ? `<p>${rpgBtn('slot', 'Buy a slot · 🪙 ' + slotCost(h), h.gold < slotCost(h))} <span class="coins">🪙 ${h.gold}</span></p>` : '');
   } else if (rpg.open === 'station') {
@@ -453,7 +453,7 @@ function rpgPaint() {
     if (rpg.tab === 'hero') {
       const c = classInfo(h.cls), tier = h.classes[h.cls];
       body += `<p><b>Level ${h.lvl}</b> · ${h.xp}/${xpNeed(h.lvl)} XP · 🪙 ${h.gold}</p><p>❤ ${s.hp} HP · ⚔ ${s.atk} attack · 🛡 ${s.def} guard · 🍀 +${Math.round(s.luck * 100)}% drops</p>` +
-        `<p>${c.icon} <b>${c.tiers[tier - 1]}</b> (tier ${tier})<br><small>${c.text(classValues(c, tier))}<br>✨ ${R_SIGS[c.id].name}: ${R_SIGS[c.id].text}</small></p>` +
+        `<p style="text-align:center">${classPic(c.id, tier, 120)}</p><p>${c.icon} <b>${c.tiers[tier - 1]}</b> (tier ${tier})<br><small>${c.text(classValues(c, tier))}</small></p>` +
         `<p>🔗 <b>Synergies on:</b> ${synergies(h).map(y => y.icon + ' ' + y.name).join(', ') || 'none yet (see Skills)'}</p>` +
         (R_FRUITS.some(f => h.boon[f.id] === 1) ? `<p>Fruit for your next battle: ${R_FRUITS.filter(f => h.boon[f.id] === 1).map(f => f.icon).join(' ')}</p>` : '') + `<h3>Stat points: ${h.points}</h3>` +
         [['atk', '⚔ Damage', '+3% attack'], ['hp', '❤ Health', '+14 HP'], ['def', '🛡 Guard', '+3 guard'], ['luck', '🍀 Luck', '+2% drops']].map(([k, l, d]) => rpgRow('', `${l} · ${h.skills[k]}`, d + ' each', rpgBtn('skill:' + k, '+1', !h.points))).join('') +
@@ -465,7 +465,7 @@ function rpgPaint() {
     } else if (rpg.tab === 'classes') {
       const where = id => R_REGIONS[regionAt(...(t => [t.x, t.y])(rpgWorld.things.find(t => t.type === 'statue' && t.id === id)))].name;
       body += `<p><small>Statues give a class, free. Switch between the ones you keep at a Class Chest. Smith Anko in town raises tiers.</small></p>` + rpgClassRow(false)(h.cls) + '<h3>Statues</h3>' +
-        R_CLASSES.map(c => rpgRow(c.icon, c.tiers[(h.classes[c.id] || 1) - 1], `${where(c.id)} · ✨ ${R_SIGS[c.id].text}`, h.cls === c.id ? '<b>✓</b>' : '')).join('');
+        R_CLASSES.map(c => rpgRow(classPic(c.id, h.classes[c.id] || 1), c.tiers[(h.classes[c.id] || 1) - 1], `${where(c.id)} · ✨ ${R_SIGS[c.id].name}`, h.cls === c.id ? '<b>✓</b>' : '')).join('');
     } else if (rpg.tab === 'quests') {
       body += Object.keys(h.quests).map(n => { const q = quest(+n), who = R_NPCS.find(x => x.quest === +n), done = h.quests[n].done; return rpgRow(done ? '✅' : '📜', `${who.name} · ${R_REGIONS.find(r => r.id === who.region).name}`, done ? 'Done' : `${q.text} (${questCount(h, q)}/${q.need})`); }).join('') || '<p>No quests yet. Look for people with a ! over them.</p>';
     } else if (rpg.tab === 'map') {
@@ -518,7 +518,7 @@ function rpgClassRow(forge) {
   return id => {
     const h = rpg.h, c = classInfo(id), tier = h.classes[id], need = upgradeNeeds(h, id);
     const wants = need ? `Next: 🪙 ${need.gold}, ${R_ITEMS[need.core].name}, ${need.mats}× ${R_ITEMS[need.mat].name} (have ${h.bag[need.mat] || 0})` : 'Highest tier';
-    return rpgRow(c.icon, `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))}<br>${wants}`, forge && need ? rpgBtn('up:' + id, 'Raise', !need.ready) : '', h.cls === id ? 'rare' : '');
+    return rpgRow(classPic(c.id, tier), `${c.tiers[tier - 1]} · tier ${tier}`, `${c.text(classValues(c, tier))}<br>${wants}`, forge && need ? rpgBtn('up:' + id, 'Raise', !need.ready) : '', h.cls === id ? 'rare' : '');
   };
 }
 function rpgMini() {

@@ -16,7 +16,7 @@ if(!netSaver()){const l=document.createElement('link');l.rel='stylesheet';l.href
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#2b1f52;color:var(--ink);font:15px Fredoka,ui-rounded,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}#c{width:100%;height:100%}
-#menu{position:fixed;inset:0;display:flex;overflow:hidden;padding:16px 12px;touch-action:auto;background:radial-gradient(#ffffff14 2px,transparent 2.5px) 0 0/26px 26px,linear-gradient(#2b1f52,#6a3d7c 60%,#c3607a)}
+#menu{position:fixed;inset:0;display:flex;overflow:hidden;padding:16px 12px;touch-action:auto;background:radial-gradient(circle at 50% 46%,#c4f4ff 0,#8fe4ff55 22%,#0000 55%),repeating-conic-gradient(from 4deg at 50% 46%,#ffffff24 0 7deg,#0000 7deg 15deg),radial-gradient(circle at 50% 46%,#4cc3ff,#2a86ee 52%,#1f57c8)}
 #menu.over{background:#1d1438c4}
 .wrap{margin:auto;width:min(540px,100%);max-height:100%;min-height:0;display:flex;flex-direction:column;text-align:center}
 /* the page never scrolls: each panel fits the screen and only its .scroll part moves */
@@ -377,6 +377,7 @@ html.lite *{animation:none!important;transition:none!important}
 <script src="rpgdata.js"></script>
 <script src="rpgcore.js"></script>
 <script src="effects.js"></script>
+<script src="classfx.js"></script>
 <script src="friends.js"></script>
 <script>
 const $=i=>document.getElementById(i),cv=$('c');let g=cv.getContext('2d',{alpha:false});
@@ -975,8 +976,9 @@ function judge(r,label,lane,d,tail){
     if(r.mode==='fight'&&r.combo%10===0)r.hp=Math.min(r.max,r.hp+2*fightStats(r).heal*healRate(r));
     if(r.mode==='fight'&&!r.rpg?.won){
       r.kit.low=r.hp<r.max/2;
+      r.kit.share=r.hp/r.max;
       r.hitAt=performance.now();r.slash={lane,at:r.hitAt};
-      const perfect=label==='Perfect'||!!sk?.aim,foe=r.left/r.foeHp,power=fightStats(r).damage,hit=kitHit(r.kit,{label:perfect?'Perfect':label,tail,combo:r.combo,foe:foe*(bossUp(r)?2:1),t:now()});
+      const perfect=label==='Perfect'||!!sk?.aim,foe=r.left/r.foeHp,power=fightStats(r).damage,hit=kitHit(r.kit,{label:perfect?'Perfect':label,tail,combo:r.combo,foe:foe*(bossUp(r)?2:1),t:now(),gold:r.rpg?rpg.h.gold:save.coins});
       const po=x?powerHit(x.power,{perfect,combo:r.combo,hp:r.hp/r.max,foe,maxHp:r.max,running:sk.running}):null;
       const soft=bossUp(r)&&!perfect&&r.king.soft||1;
       r.left-=(((!perfect&&{Good:.6,Bad:.4,Ehh:.3}[label])||1)*(1+power+hit.add+(x?sk.add+po.add+sk.rage*Math.max(0,1-r.hp/r.max):0))+(hit.bonus+(x?sk.echo+po.bonus:0))*(1+power))*soft*(fo?fo.mult:1);
@@ -1266,22 +1268,41 @@ function box(x,y,w,h,r,c,line=3){g.beginPath();g.roundRect(x,y,w,h,r);paint(c,li
 function poly(pts,c,w=3){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();paint(c,w)}
 function stroke(pts,c,w){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke()}
 function text(s,x,y,size,c='#fff',al='center',edge=true){g.font=`700 ${size}px ${FONT}`;g.textAlign=al;if(edge){g.strokeStyle=INK;g.lineWidth=Math.max(3,size/5);g.lineJoin='round';g.strokeText(s,x,y)}g.fillStyle=c;g.fillText(s,x,y)}
+// cats are drawn plump and glossy: a warm dark line, tufted cheeks, big shining eyes and a soft shadow under the chin
+const FUR='#4a2630';
+// a soft shadow along the bottom of a shape
+function cel(p,dy,dx=0){g.save();g.clip(p);const q=new Path2D();q.rect(-400,-400,800,800);q.addPath(p,new DOMMatrix().translate(dx,-dy));g.fillStyle='#5a1e5024';g.fill(q,'evenodd');g.restore()}
+const CAT_HEAD=new Path2D('M-1.14-.08C-1.14-.74-.66-1.02 0-1.02C.66-1.02 1.14-.74 1.14-.08L1.12.16L1.38.34L1.12.46L1.24.66L.88.7C.64.94.34 1 0 1C-.34 1-.64.94-.88.7L-1.24.66L-1.12.46L-1.38.34L-1.12.16Z');
+const CAT_EARS=[-1,1].map(d=>[new Path2D(`M${d*1.02}-.2C${d*1.1}-.9 ${d*1.04}-1.36 ${d*.88}-1.36C${d*.66}-1.32 ${d*.38}-1.06 ${d*.16}-.86Z`),new Path2D(`M${d*.86}-.56C${d*.92}-.94 ${d*.9}-1.14 ${d*.82}-1.14C${d*.68}-1.1 ${d*.56}-.98 ${d*.42}-.86Z`)]);
 function catHead(x,y,s,look,mood=''){
   if(look.species&&look.species!=='cat')return animalHead(x,y,s,look,mood);
-  for(const d of[-1,1]){poly([[x+d*s*.98,y-s*.1],[x+d*s*.9,y-s*1.3],[x+d*s*.2,y-s*.82]],look.col);poly([[x+d*s*.82,y-s*.5],[x+d*s*.77,y-s*1.02],[x+d*s*.42,y-s*.76]],'#ff9fb0',0)}
-  oval(x,y,s*1.12,s*.95,look.col);
-  if(look.patch)oval(x-s*.55,y-s*.4,s*.38,s*.3,look.patch,0);
-  if(look.stripes)for(const d of[-.3,0,.3])stroke([[x+d*s,y-s*.88],[x+d*s*.75,y-s*.55]],look.stripes,s*.13);
+  g.save();g.translate(x,y);g.scale(s,s);g.lineJoin=g.lineCap='round';
+  const line=w=>{g.lineWidth=w/s;g.strokeStyle=FUR;g.stroke()};
+  for(const[out,inner]of CAT_EARS){g.fillStyle=look.col;g.fill(out);g.lineWidth=3.4/s;g.strokeStyle=FUR;g.stroke(out);g.fillStyle='#ff9db4';g.fill(inner)}
+  g.fillStyle=look.col;g.fill(CAT_HEAD);
+  g.save();g.clip(CAT_HEAD);
+  if(look.patch){g.beginPath();g.ellipse(-.62,-.5,.52,.46,-.3,0,7);g.fillStyle=look.patch;g.fill()}
+  if(look.stripes){g.beginPath();for(const[dx,len]of[[-.3,.36],[0,.46],[.3,.36]]){g.moveTo(dx-.08,-1.05);g.lineTo(dx,-1.05+len);g.lineTo(dx+.08,-1.05)}for(const d of[-1,1])for(const dy of[-.12,.14]){g.moveTo(d*1.2,dy-.08);g.lineTo(d*.86,dy+.02);g.lineTo(d*1.2,dy+.08)}g.fillStyle=look.stripes;g.fill()}
+  g.beginPath();g.ellipse(0,.62,.72,.46,0,0,7);g.fillStyle='#ffffffd8';g.fill();
+  g.restore();
+  cel(CAT_HEAD,.2);
+  g.lineWidth=3.4/s;g.strokeStyle=FUR;g.stroke(CAT_HEAD);
+  g.beginPath();g.ellipse(-.52,-.66,.24,.09,-.45,0,7);g.fillStyle='#ffffff99';g.fill();
   for(const d of[-1,1]){
-    const ex=x+d*s*.45,ey=y-s*.05;
-    if(mood==='hurt')stroke([[ex-d*s*.15,ey-s*.13],[ex+d*s*.08,ey],[ex-d*s*.15,ey+s*.13]],INK,2.5);
-    else if(mood==='happy'){g.beginPath();g.arc(ex,ey+s*.05,s*.15,Math.PI,0);g.strokeStyle=INK;g.lineWidth=2.5;g.stroke()}
-    else{oval(ex,ey,s*.15,s*.19,INK,0);circle(ex+s*.05,ey-s*.07,s*.06,'#fff')}
-    oval(x+d*s*.72,y+s*.32,s*.18,s*.11,'#ff8fa388',0);
-    for(const k of[0,.22])stroke([[x+d*s*.75,y+s*(.2+k)],[x+d*s*1.35,y+s*(.1+k*1.5)]],INK,1.5);
+    const ex=d*.5,ey=-.02;
+    if(mood==='hurt'){g.beginPath();g.moveTo(ex-d*.18,ey-.16);g.lineTo(ex+d*.1,ey);g.lineTo(ex-d*.18,ey+.16);line(3)}
+    else if(mood==='happy'){g.beginPath();g.arc(ex,ey+.1,.21,3.35,6.07);line(3.4)}
+    else{g.beginPath();g.ellipse(ex,ey,.19,.25,0,0,7);g.fillStyle='#2b1426';g.fill();g.fillStyle='#fff';g.beginPath();g.arc(ex+.06,ey-.09,.092,0,7);g.fill();g.beginPath();g.arc(ex-.07,ey+.11,.045,0,7);g.fill()}
+    g.beginPath();g.ellipse(d*.8,.33,.22,.13,0,0,7);g.fillStyle='#ff6f9270';g.fill();
   }
-  poly([[x-s*.09,y+s*.2],[x+s*.09,y+s*.2],[x,y+s*.31]],'#ff6f7d',1.5);
-  stroke([[x-s*.18,y+s*.46],[x-s*.07,y+s*.52],[x,y+s*.38],[x+s*.07,y+s*.52],[x+s*.18,y+s*.46]],INK,2);
+  g.beginPath();g.moveTo(-.1,.2);g.quadraticCurveTo(0,.14,.1,.2);g.quadraticCurveTo(.05,.3,0,.31);g.quadraticCurveTo(-.05,.3,-.1,.2);g.fillStyle='#e8647e';g.fill();line(1.6);
+  if(mood!=='hurt'){ // an open, laughing mouth
+    const deep=mood==='happy'?.5:.3,wide=mood==='happy'?.34:.21;
+    const m=new Path2D(`M${-wide} .42Q${-wide/2} .5 0 .4Q${wide/2} .5 ${wide} .42C${wide*.8} ${.42+deep} ${-wide*.8} ${.42+deep} ${-wide} .42Z`);
+    g.fillStyle='#8f2444';g.fill(m);g.save();g.clip(m);g.beginPath();g.ellipse(0,.42+deep*.8,wide*.66,deep*.42,0,0,7);g.fillStyle='#ff7e98';g.fill();g.restore();g.lineWidth=2.2/s;g.strokeStyle=FUR;g.stroke(m);
+    g.beginPath();g.moveTo(wide*.3,.47);g.lineTo(wide*.48,.59);g.lineTo(wide*.66,.45);g.fillStyle='#fff';g.fill();
+  }else{g.beginPath();g.moveTo(-.22,.56);g.quadraticCurveTo(-.11,.44,0,.54);g.quadraticCurveTo(.11,.64,.22,.5);line(2.2)}
+  g.restore();
 }
 // the chef: feet at (x,y); swing 0..1 throws the pan forward
 function tool(kind){ // drawn from the paw, pointing right
@@ -1324,14 +1345,15 @@ function hat(id){
   else if(id==='pirate'){poly([[-30,-75],[-20,-92],[0,-105],[20,-92],[30,-75]],'#2f2a3d');circle(0,-88,5,'#fff');for(const d of[-1,1])stroke([[d*-8,-82],[d*8,-76]],'#fff',2.5)}
   else{poly([[-18,-76],[-20,-102],[-9,-89],[0,-106],[9,-89],[20,-102],[18,-76]],'#ffd24a');circle(0,-83,3.5,'#ff6f7d',1.5)}
 }
-function chef(x,y,k,{bob=0,swing=0,mood='',kind='knife',gear}={}){
-  const look=worn('chef',gear).look,apron=worn('apron',gear).col;g.save();g.translate(x,y);g.scale(k,k);
+function chef(x,y,k,{bob=0,swing=0,mood='',kind='knife',gear,tint}={}){
+  const look=worn('chef',gear).look,apron=tint||worn('apron',gear).col;g.save();g.translate(x,y);g.scale(k,k);
   oval(0,0,30,6,'#0004',0);
   stroke([[-16,-14],[-34,-22],[-36,-40-bob*5]],INK,13);stroke([[-16,-14],[-34,-22],[-36,-40-bob*5]],look.col,8);
   for(const d of[-11,11])oval(d,-4,10,6,look.col);
   g.translate(0,bob*3);
   if(worn('neck',gear).id==='cape')poly([[-15,-42],[15,-42],[30+bob*3,-6],[-34-bob*5,-8]],'#e8414f');
   oval(0,-25,21,22,look.col);
+  oval(0,-20,13,15,'#ffffffb8',0);{const body=new Path2D();body.ellipse(0,-25,20,21,0,0,7);cel(body,6,-3)}
   if(look.stripes){for(const d of[-1,1])for(const y of[-31,-22])stroke([[d*20,y],[d*13,y+2]],look.stripes,3.5);
     for(const[x,y]of[[-35,-30-bob*4],[-33,-21-bob*2],[-25,-17]])stroke([[x-4,y],[x+4,y]],look.stripes,3)}
   poly([[-14,-34],[14,-34],[18,-9],[-18,-9]],apron);
@@ -1357,14 +1379,22 @@ function slashFx(x,y,lane,u){
   else for(const d of[-18,0,18])line([-36,d-14],[-36+72*grow,d-14+28*grow],7);
   g.restore();
 }
-function eyes(x,y,gap,hit){
+function eyes(x,y,gap,hit){ // narrow, glaring eyes under heavy brows: a foe should never look friendly
   for(const d of[-1,1]){
     const ex=x+d*gap;
-    if(hit){stroke([[ex-5,y-5],[ex+5,y+5]],INK,3);stroke([[ex+5,y-5],[ex-5,y+5]],INK,3)}
-    else{oval(ex,y,6,7,'#fff',2);circle(ex-2,y+1,3.3,INK);stroke([[ex+d*8,y-13],[ex-d*4,y-8]],INK,3.5)}
+    if(hit){stroke([[ex-5,y-5],[ex+5,y+5]],INK,3.2);stroke([[ex+5,y-5],[ex-5,y+5]],INK,3.2)}
+    else{
+      g.beginPath();g.moveTo(ex+d*8,y-7);g.lineTo(ex-d*7,y);g.quadraticCurveTo(ex-d*3,y+7,ex+d*3,y+5);g.quadraticCurveTo(ex+d*8,y+3,ex+d*8,y-7);paint('#ffe14a',2.2);
+      oval(ex+d*.5,y+.5,1.5,4,INK,0);
+      stroke([[ex+d*10,y-11],[ex-d*6,y-3]],INK,4);
+    }
   }
 }
-function mouth(x,y){poly([[x-9,y],[x+9,y],[x,y+9]],'#7a2744',2.5);poly([[x-6,y],[x-2,y],[x-4,y+4]],'#fff',0)}
+function mouth(x,y){ // a snarl full of teeth
+  poly([[x-11,y-1],[x-5,y+2],[x,y],[x+5,y+2],[x+11,y-1],[x+6,y+9],[x,y+11],[x-6,y+9]],'#4a0d22',2.2);
+  poly([[x-8,y+1],[x-5,y+7],[x-3,y+2]],'#fff',0);poly([[x+8,y+1],[x+5,y+7],[x+3,y+2]],'#fff',0);
+  poly([[x-3,y+10],[x,y+5],[x+3,y+10]],'#fff',0);
+}
 // what sets each boss apart: things behind the body, then things worn in front of it
 function bossBack(id){
   const crown=(y,c='#ffd24a')=>poly([[-17,y],[-21,y-23],[-9,y-11],[0,y-27],[9,y-11],[21,y-23],[17,y]],c);
@@ -1434,8 +1464,9 @@ function diner(x,y,c,combo,ms,beat){
   box(x-26,y-52,52,50,10,'#8d5a3b');
   stroke([[x+18,by-22],[x+38,by-30],[x+36,by-52+Math.sin(ms/300)*4]],INK,12);stroke([[x+18,by-22],[x+38,by-30],[x+36,by-52+Math.sin(ms/300)*4]],c.col,7);
   oval(x,by-34,22,24,c.col);oval(x,by-30,11,14,'#ffffff66',0);
-  poly([[x-12,by-48],[x+12,by-48],[x,by-35]],'#ff6f7d',2.5);
+  oval(x,by-28,12,15,'#ffffffb8',0);
   catHead(x,by-70,21,c,happy?'happy':'');
+  stroke([[x-15,by-50],[x,by-45],[x+15,by-50]],FUR,9);stroke([[x-15,by-50],[x,by-45],[x+15,by-50]],'#3f9bf0',5);circle(x,by-41,6,'#ffcf3a',2);stroke([[x-4,by-40],[x+4,by-40]],FUR,1.5);circle(x-2,by-43,1.6,'#fff')
   box(x-40,y-24,80,9,4,'#fff4dc');box(x-34,y-16,7,18,2,'#d8955f');box(x+27,y-16,7,18,2,'#d8955f');
   oval(x,y-25,19,5,'#fff');
   for(const d of[-1,1]){const lift=happy?Math.max(0,Math.sin(ms/160+d))*5:0;stroke([[x+d*27,y-25-lift],[x+d*29,y-43-lift]],'#c9d3e6',4);oval(x+d*27,y-26-lift,7,6,c.col,2.5)}
@@ -1473,6 +1504,7 @@ function noteBody(x,y,w,c,shape){
 function note(x,y,w,c,style=worn('note').id,theme=worn('skin')){noteBody(x,y,w,c,theme.shape);noteIcon(x,y,style)}
 function nightScene(W,h,t,beat,look=worn('stage')){
   const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,look.sky[0]);sky.addColorStop(1,look.sky[1]);g.fillStyle=sky;g.fillRect(0,0,W,h);
+  g.beginPath();for(let i=0;i<14;i++){const a=i*.4488,r=W;g.moveTo(W*.5,h*.34);g.lineTo(W*.5+Math.cos(a)*r,h*.34+Math.sin(a)*r);g.lineTo(W*.5+Math.cos(a+.2)*r,h*.34+Math.sin(a+.2)*r)}g.fillStyle='#ffffff17';g.fill();
   for(let i=0;i<40;i++)circle((i*97.3)%W,(i*53.7)%(h*.55),i%5?1.2:2.2,'#ffffff99');
   circle(W*.5,h*.34,24,look.orb);if(look.id==='night')circle(W*.5+9,h*.34-7,20,'#4a2f6b');
   const g0=h-36;
@@ -1738,4 +1770,4 @@ home(); // fill the menu at once, without waiting for the first song to be scann
 boot();
 </script>
 <script src="play.js"></script><script src="inventory.js"></script>
-<script src="rpg.js"></script><script>dressTheme()</script></body></html>
+<script src="rpg.js"></script><script>dressTheme();dressClasses()</script></body></html>

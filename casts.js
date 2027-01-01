@@ -54,7 +54,7 @@ function animalHead(x, y, s, look, mood) {
     if (sp === 'frog') circle(ex, ey, s * 0.27, '#fff', 2);
     if (mood === 'hurt') stroke([[ex - d * s * 0.15, ey - s * 0.13], [ex + d * s * 0.08, ey], [ex - d * s * 0.15, ey + s * 0.13]], INK, 2.5);
     else if (mood === 'happy') { g.beginPath(); g.arc(ex, ey + s * 0.05, s * 0.15, Math.PI, 0); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); }
-    else { if (sp === 'panda') circle(ex, ey, s * 0.2, '#fff'); oval(ex, ey, s * 0.14, s * 0.17, INK, 0); circle(ex + s * 0.05, ey - s * 0.07, s * 0.055, '#fff'); }
+    else { if (sp === 'panda') circle(ex, ey, s * 0.23, '#fff'); oval(ex, ey, s * 0.18, s * 0.23, '#2b1426', 0); circle(ex + s * 0.06, ey - s * 0.09, s * 0.085, '#fff'); circle(ex - s * 0.06, ey + s * 0.1, s * 0.042, '#fff'); }
     O(d * 0.74, 0.34, 0.17, 0.1, '#ff8fa388', 0);
   }
   if (sp === 'penguin') { poly([P(-0.24, 0.18), P(0.24, 0.18), P(0, 0.48)], '#ffa53a', 2); return; }

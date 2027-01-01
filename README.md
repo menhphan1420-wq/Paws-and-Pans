@@ -43,7 +43,7 @@ Progress is stored in each browser, so every player has their own save. Clearing
 
 ## Themes
 
-**Settings → Theme** changes the look of the whole game. **Cozy** is the cats and bright colours. **Neon Midnight**, **Daylight Gallery** and **Noir Deco** use their own colours and type, plain panels, and figures and crystal shapes in place of cats and cartoon monsters. The page reloads when you pick one.
+**Settings → Theme** changes the look of the whole game. **Cozy** is the cats and bright colours. **Azure Depths**, **Amber Ruins** and **Crimson Thorn** are an inked, cel-shaded fantasy in blue, gold and scarlet, with hooded travellers in place of cats, and wolves, drakes, golems and wraiths in place of cartoon monsters. Their font is Crimson Text (see CrimsonText-OFL.txt). The page reloads when you pick one.
 
 ## RPG mode
 
@@ -56,6 +56,8 @@ The **RPG** button on the home screen opens a top-down world. It has its own sav
 - **Passives**: 3 slots. They add stats and a special trick. 16 kinds in 3 grades.
 - **Synergies**: the right class with the right passives, or full active stacks, give large bonuses. All are listed under **Menu → Skills**.
 - **Safe points**: every land has a **Station** and a **Class Chest** near its crossroads, with no monsters close by. Gear, relics, actives and passives can only be changed at a Station.
+- **Class looks**: each class has its own colours, headgear, back piece, weapon and attack effect. The look grows with the tier: a ring underfoot at 3, circling sparks at 4, a burst of light at 5.
+- **Class abilities**: every tier adds an ability (chain stacks, guard, burning, bullets, bleeding, souls and more). The class screens spell out each one and its typical damage. Damage classes go from about ×1.2 at tier 1 to ×1.55 at tier 5; healers and guards deal less and keep you alive.
 - **Classes**: free at their statue. The Class Chest keeps 3 of them (one in use) and lets you switch. A 4th slot costs 500 coins, and each after that 1.1 times more. A class you remove keeps its tier if you take it again.
 - **Far lands**: monsters there are far stronger, have abilities (shown before the fight) and drop more, with better odds of rare items.
 - **Fruit trees**: touch a ripe one to eat its fruit. It grows back after a while.
